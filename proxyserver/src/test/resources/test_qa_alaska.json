@@ -1,6 +1,8 @@
 {
     "efile_case_category": "civil", 
     "efile_case_type": "CIPO1KE", 
+    "attorney_ids": ["22-11105"],
+    "party_to_attorneys": { "users[0]": ["22-11105"]},
     "users": [
         {
             "mobile_number": "0000000000",
