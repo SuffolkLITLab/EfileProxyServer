@@ -16,6 +16,7 @@ public enum Jurisdiction {
   MASSACHUSETTS("massachusetts", Api.ECF_4, Vendor.TYLER),
   TEXAS("texas", Api.ECF_4, Vendor.TYLER),
   VERMONT("vermont", Api.ECF_4, Vendor.TYLER),
+  INTEGRATION("integrator", Api.ECF_4, Vendor.TYLER),
   ALASKA("alaska", Api.ECF_4, Vendor.TRUE_FILING);
 
   public enum Api {
