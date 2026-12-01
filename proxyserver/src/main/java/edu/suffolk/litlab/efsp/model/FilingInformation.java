@@ -1,6 +1,7 @@
 package edu.suffolk.litlab.efsp.model;
 
 import edu.suffolk.litlab.efsp.ecfcodes.NameAndCode;
+import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -46,8 +47,8 @@ public class FilingInformation {
    */
   private List<CaseServiceContact> serviceContacts = List.of();
 
-  /** A tracking ID from the EFM system for the existing case. For subsequent filing. */
-  private Optional<String> prevCaseId = Optional.empty();
+  /** Information from the EFM system about the existing case. For subsequent filing. */
+  private Optional<CaseResponse> prevCase = Optional.empty();
 
   /** Existing docket number, NOT from EFM system. For subsequent filing into non-indexed cases. */
   private Optional<String> caseDocketNumber = Optional.empty();
@@ -190,8 +191,8 @@ public class FilingInformation {
     return paymentId;
   }
 
-  public Optional<String> getPreviousCaseId() {
-    return prevCaseId;
+  public Optional<CaseResponse> getPreviousCase() {
+    return prevCase;
   }
 
   public Optional<String> getCaseDocketNumber() {
@@ -262,8 +263,12 @@ public class FilingInformation {
     this.caseCategoryCode = caseCategoryCode;
   }
 
-  public void setPreviousCaseId(String id) {
-    this.prevCaseId = Optional.ofNullable(id);
+  public void setPreviousCase(CaseResponse resp) {
+    this.prevCase = Optional.ofNullable(resp);
+  }
+
+  public void setPreviousCase(Optional<CaseResponse> resp) {
+    this.prevCase = resp;
   }
 
   public void setCaseDocketNumber(String num) {

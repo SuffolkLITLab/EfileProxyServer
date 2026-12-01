@@ -10,6 +10,7 @@ import edu.suffolk.litlab.efsp.model.PartyId;
 import edu.suffolk.litlab.efsp.model.PartyInfo;
 import edu.suffolk.litlab.efsp.model.Person;
 import edu.suffolk.litlab.efsp.model.Person.Gender;
+import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import edu.suffolk.litlab.efsp.utils.FilingError;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -26,13 +27,6 @@ import java.util.regex.Pattern;
  * into slightly more strict types).
  */
 public interface CodesParser extends AutoCloseable {
-  record CaseClassification(String category, String type) {}
-
-  /** Resolve omitted or masked classification from the authenticated existing case. */
-  default Optional<CaseClassification> existingClassification(
-      String caseId, String category, String type) throws FilingError {
-    return Optional.empty();
-  }
 
   // Types specifically for errors.
   // spotless:off
@@ -68,6 +62,8 @@ public interface CodesParser extends AutoCloseable {
   public sealed interface FilingDocError {}
   public record DocTooBig(String docName, long docSize, long maxAllowed) implements FilingDocError {}
   public record CumulativeDocsTooBig(long cumulativeBytes, long maxTotal) implements FilingDocError {}
+  
+  public record ExistingCaseNotFound(String error) {}
   // spotless:on
 
   // Methods
@@ -79,6 +75,10 @@ public interface CodesParser extends AutoCloseable {
 
   public Result<Optional<NameAndCode>, NoMatchingCode> vetSubType(
       String subtypeCode, NameAndCode caseType);
+
+  /** Resolve omitted or masked classification from the authenticated existing case. */
+  public Result<Optional<CaseResponse>, ExistingCaseNotFound> existingCase(String caseId)
+      throws FilingError;
 
   public Result<List<NameAndCode>, BadCode> retrieveFilingOptions(
       NameAndCode caseCategory, NameAndCode type, boolean isInitialFiling);

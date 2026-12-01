@@ -319,7 +319,10 @@ public class TylerCaseSearch implements CaseSearchAPI {
     return Response.ok(resp.getCase()).build();
   }
 
-  private static int hasError(QueryResponseMessageType resp) {
+  // Hack: letting Ecf4Filer reach in here
+  // TODO: after we aren't splitting return types, make private, and make
+  // CaseResponse getCase public.
+  public static int hasError(QueryResponseMessageType resp) {
     boolean hasError =
         resp.getError().size() > 1
             || (resp.getError().size() == 1

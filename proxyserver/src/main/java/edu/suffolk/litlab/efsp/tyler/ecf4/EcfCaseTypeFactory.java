@@ -29,6 +29,8 @@ import edu.suffolk.litlab.efsp.model.FilingInformation;
 import edu.suffolk.litlab.efsp.model.Name;
 import edu.suffolk.litlab.efsp.model.PartyId;
 import edu.suffolk.litlab.efsp.model.Person;
+import edu.suffolk.litlab.efsp.model.cases.LegalPerson;
+import edu.suffolk.litlab.efsp.model.cases.LegalPerson.PersonEnum;
 import edu.suffolk.litlab.efsp.tyler.Ecf4Helper;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CodeDatabase;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.ComboCaseCodes;
@@ -194,6 +196,24 @@ public class EcfCaseTypeFactory {
     return Optional.of(existingParticipants);
   }
 
+  public static Map<PartyId, Person> getCaseParticipants(List<LegalPerson> participants) {
+    var existingParticipants = new HashMap<PartyId, Person>();
+    for (LegalPerson person : participants) {
+      existingParticipants.put(
+          PartyId.Already(person.efmId().toString()),
+          Person.FromEfm(
+              person.name(),
+              person.contactInfo(),
+              Optional.empty(),
+              Optional.empty(),
+              Optional.empty(),
+              person.personType().equals(PersonEnum.BUSINESS),
+              person.role(),
+              person.efmId()));
+    }
+    return existingParticipants;
+  }
+
   public static CaseQueryCriteriaType getCriteria() {
     CaseQueryCriteriaType crit = new CaseQueryCriteriaType();
     // TODO(brycew-later): should this be configurable?
@@ -273,7 +293,7 @@ public class EcfCaseTypeFactory {
           Map<String, Object> serviceContactToXmlObjs)
           throws SQLException, FilingError {
     JAXBElement<ecf4.latest.gov.niem.niem.domains.jxdm._4.CaseAugmentationType> caseAug =
-        makeNiemCaseAug(courtLocation.code(), info.getPreviousCaseId());
+        makeNiemCaseAug(courtLocation.code(), info.getPreviousCase().map(c -> c.trackingId()));
     var pair =
         makeTylerCaseAug(
             courtLocation,
@@ -293,7 +313,7 @@ public class EcfCaseTypeFactory {
               caseAug,
               tylerAug,
               info.getCaseDocketNumber(),
-              info.getPreviousCaseId(),
+              info.getPreviousCase().map(c -> c.trackingId()),
               info.getAmountInControversy());
     } else if (comboCodes.cat().ecfcasetype().equals("DomesticCase")) {
       myCase =
@@ -301,7 +321,7 @@ public class EcfCaseTypeFactory {
               caseAug,
               tylerAug,
               info.getCaseDocketNumber(),
-              info.getPreviousCaseId(),
+              info.getPreviousCase().map(c -> c.trackingId()),
               info.isContestedCase());
     } else if (comboCodes.cat().ecfcasetype().equals("AppellateCase")) {
       myCase = makeAppellateCaseType(caseAug, tylerAug, info, collector);
@@ -674,7 +694,8 @@ public class EcfCaseTypeFactory {
             docket -> {
               appl.setCaseDocketID(Ecf4Helper.convertString(docket));
             });
-    info.getPreviousCaseId()
+    info.getPreviousCase()
+        .map(c -> c.trackingId())
         .ifPresent(
             trackingId -> {
               appl.setCaseTrackingID(Ecf4Helper.convertString(trackingId));

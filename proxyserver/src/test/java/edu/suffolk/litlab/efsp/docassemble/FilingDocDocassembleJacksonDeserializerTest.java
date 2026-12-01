@@ -11,11 +11,13 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hubspot.algebra.Result;
 import ecf4.latest.gov.niem.niem.niem_core._2.MeasureType;
 import ecf4.latest.oasis.names.tc.legalxml_courtfiling.schema.xsd.courtpolicyresponsemessage_4.DevelopmentPolicyParametersType;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser;
 import edu.suffolk.litlab.efsp.ecfcodes.NameAndCode;
 import edu.suffolk.litlab.efsp.model.PartyId;
+import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import edu.suffolk.litlab.efsp.tyler.Ecf4Helper;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CodeDatabase;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CourtLocationInfo;
@@ -100,7 +102,12 @@ public class FilingDocDocassembleJacksonDeserializerTest {
     policy.setMaximumAllowedMessageSize(maxMeasure);
     parser =
         new TylerCodesParser(
-            cd, policy, new CourtLocationInfo("adams", false, false), dataFields, true);
+            cd,
+            policy,
+            new CourtLocationInfo("adams", false, false),
+            dataFields,
+            true,
+            (caseId) -> Result.ok(CaseResponse.minimum(caseId, "adams")));
   }
 
   @Test

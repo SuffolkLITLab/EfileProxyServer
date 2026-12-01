@@ -12,6 +12,7 @@ import edu.suffolk.litlab.efsp.model.PartyId;
 import edu.suffolk.litlab.efsp.model.PartyInfo;
 import edu.suffolk.litlab.efsp.model.Person;
 import edu.suffolk.litlab.efsp.model.Person.Gender;
+import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import edu.suffolk.litlab.efsp.truefiling.Ecf4Helper;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.PartyType;
 import edu.suffolk.litlab.efsp.utils.FilingError;
@@ -470,5 +471,13 @@ public class TFCodesParser implements CodesParser {
       return zip.substring(0, 5);
     }
     return zip;
+  }
+
+  @Override
+  public Result<Optional<CaseResponse>, ExistingCaseNotFound> existingCase(String caseId)
+      throws FilingError {
+    // TODO: this should also do full case look ups when necessary
+    var theCase = CaseResponse.minimum(caseId, court);
+    return Result.ok(Optional.of(theCase));
   }
 }

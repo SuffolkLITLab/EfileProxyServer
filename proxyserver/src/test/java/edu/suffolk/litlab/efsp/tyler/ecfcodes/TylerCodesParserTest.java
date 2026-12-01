@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
+import com.hubspot.algebra.Result;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser.BadCode;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser.NoMatchingCode;
@@ -20,6 +21,7 @@ import edu.suffolk.litlab.efsp.model.ContactInformation.PhoneType;
 import edu.suffolk.litlab.efsp.model.OptionalService;
 import edu.suffolk.litlab.efsp.model.PartyId;
 import edu.suffolk.litlab.efsp.model.Person;
+import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import edu.suffolk.litlab.efsp.utils.FilingError;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -82,21 +84,42 @@ public class TylerCodesParserTest {
     dataFields = mock(DataFields.class);
 
     var loc = new CourtLocationInfo("01", true, false);
-    parser = new TylerCodesParser(cd, null, loc, dataFields, true);
+    parser =
+        new TylerCodesParser(
+            cd,
+            null,
+            loc,
+            dataFields,
+            true,
+            (caseId) -> Result.ok(CaseResponse.minimum(caseId, "01")));
   }
 
   @Test
-  public void existingClassificationResolvesMaskedOrMissingValues() throws FilingError {
+  public void existingCaseSearch() throws FilingError {
     var court = spy(new CourtLocationInfo("01", true, true));
     when(court.hasprotectedcasetypes()).thenReturn(true);
     when(court.protectedcasereplacementstring()).thenReturn("CONFIDENTIAL");
     when(cd.getFullLocationInfo("01")).thenReturn(Optional.of(court));
-    var expected = new CodesParser.CaseClassification("123987", "456098");
-    var p = TylerCodesParser.makeParser(cd, null, "01", true, id -> expected).orElseThrow();
-    assertThat(p.existingClassification("c1", "CONFIDENTIAL", "CONFIDENTIAL")).contains(expected);
-    assertThat(p.existingClassification("c1", "123987", "CONFIDENTIAL")).contains(expected);
-    assertThat(p.existingClassification("c1", null, null)).contains(expected);
-    assertThat(p.existingClassification("c1", "123987", "456098")).isEmpty();
+    var expected = CaseResponse.minimum("abc123", "madison");
+    var p =
+        TylerCodesParser.makeParser(
+            cd,
+            null,
+            "01",
+            true,
+            id -> {
+              if (id.equals("abc123")) {
+                return Result.ok(expected);
+              }
+              return Result.err("Not there");
+            });
+    assertThat(p.get().existingCase(null)).isOk().extractingOk().isEqualTo(Optional.empty());
+    assertThat(p.get().existingCase("")).isOk().extractingOk().isEqualTo(Optional.empty());
+    assertThat(p.get().existingCase("abc123"))
+        .isOk()
+        .extractingOk()
+        .isEqualTo(Optional.of(expected));
+    assertThat(p.get().existingCase("not there")).isErr();
   }
 
   @Test
@@ -556,7 +579,14 @@ public class TylerCodesParserTest {
     @Test
     public void noMultipleAttorneys() {
       var loc = new CourtLocationInfo("01", false, false, false);
-      parser = new TylerCodesParser(cd, null, loc, dataFields, true);
+      parser =
+          new TylerCodesParser(
+              cd,
+              null,
+              loc,
+              dataFields,
+              true,
+              (caseId) -> Result.ok(CaseResponse.minimum(caseId, "01")));
 
       var map = Map.of(PartyId.Already("1"), List.of("abc", "def"));
       var partyIds = Set.of(PartyId.Already("1"));
@@ -568,7 +598,14 @@ public class TylerCodesParserTest {
     @Test
     public void yesMultipleAttorneys() {
       var loc = new CourtLocationInfo("01", true, false, false);
-      parser = new TylerCodesParser(cd, null, loc, dataFields, true);
+      parser =
+          new TylerCodesParser(
+              cd,
+              null,
+              loc,
+              dataFields,
+              true,
+              (caseId) -> Result.ok(CaseResponse.minimum(caseId, "01")));
 
       var map = Map.of(PartyId.Already("1"), List.of("abc", "def"));
       var partyIds = Set.of(PartyId.Already("1"));

@@ -19,4 +19,10 @@ public record CaseResponse(
     String courtCode,
     List<String> caseLineage, // a list of each case tracking id string (contains itself)
     boolean hasUserFiledIntoCase // ? new but probably useful
-    ) {}
+    ) {
+
+  public static CaseResponse minimum(String trackingId, String courtCode) {
+    return new CaseResponse(
+        List.of(), Map.of(), null, null, null, null, null, trackingId, courtCode, List.of(), false);
+  }
+}

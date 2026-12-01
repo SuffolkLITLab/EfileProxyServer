@@ -8,9 +8,11 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hubspot.algebra.Result;
 import edu.suffolk.litlab.efsp.Jurisdiction;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser;
 import edu.suffolk.litlab.efsp.model.PartyId;
+import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CodeDatabase;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CourtLocationInfo;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.DataFieldRow;
@@ -54,7 +56,13 @@ public class PersonDocassembleJacksonDeserializerTest {
         .thenReturn(new DataFieldRow("PartyNameSuffix", "", false, false, "adams"));
     when(allDataFields.getFieldRow("PartyGender"))
         .thenReturn(new DataFieldRow("PartyGender", "", true, false, "adams"));
-    parser = new TylerCodesParser(cd, null, new CourtLocationInfo("adams", false, false), true);
+    parser =
+        new TylerCodesParser(
+            cd,
+            null,
+            new CourtLocationInfo("adams", false, false),
+            true,
+            (caseId) -> Result.ok(CaseResponse.minimum(caseId, "adams")));
   }
 
   @Test

@@ -161,8 +161,8 @@ public class TrueFilingFiler extends EfmCheckableFilingInterface {
       EcfCourtSpecificSerializer serializer = new EcfCourtSpecificSerializer();
       try {
         boolean isInitialFiling =
-            info.getPreviousCaseId().isEmpty() && info.getCaseDocketNumber().isEmpty();
-        boolean isFirstIndexedFiling = info.getPreviousCaseId().isEmpty();
+            info.getPreviousCase().isEmpty() && info.getCaseDocketNumber().isEmpty();
+        boolean isFirstIndexedFiling = info.getPreviousCase().isEmpty();
         String caseCategoryName = info.getCaseCategoryCode().name();
 
         var cfm = new CoreFilingMessageType();
@@ -438,7 +438,7 @@ public class TrueFilingFiler extends EfmCheckableFilingInterface {
     String caseTitle = (exists(existingCaseTitle)) ? existingCaseTitle : info.makeCaseTitle();
 
     // We don't get back a tracking id from just the submission; return the id.
-    String caseId = info.getPreviousCaseId().orElse("");
+    String caseId = info.getPreviousCase().map(c -> c.trackingId()).orElse("");
     log.info(Ecf4Helper.objectToXmlStrOrError(mrmt, MessageReceiptMessageType.class));
     return Result.ok(
         new FilingResult(
