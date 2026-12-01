@@ -3,6 +3,7 @@ package edu.suffolk.litlab.efsp.tyler.ecfcodes;
 import static com.hubspot.assertj.algebra.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser;
@@ -82,6 +83,20 @@ public class TylerCodesParserTest {
 
     var loc = new CourtLocationInfo("01", true, false);
     parser = new TylerCodesParser(cd, null, loc, dataFields, true);
+  }
+
+  @Test
+  public void existingClassificationResolvesMaskedOrMissingValues() throws FilingError {
+    var court = spy(new CourtLocationInfo("01", true, true));
+    when(court.hasprotectedcasetypes()).thenReturn(true);
+    when(court.protectedcasereplacementstring()).thenReturn("CONFIDENTIAL");
+    when(cd.getFullLocationInfo("01")).thenReturn(Optional.of(court));
+    var expected = new CodesParser.CaseClassification("123987", "456098");
+    var p = TylerCodesParser.makeParser(cd, null, "01", true, id -> expected).orElseThrow();
+    assertThat(p.existingClassification("c1", "CONFIDENTIAL", "CONFIDENTIAL")).contains(expected);
+    assertThat(p.existingClassification("c1", "123987", "CONFIDENTIAL")).contains(expected);
+    assertThat(p.existingClassification("c1", null, null)).contains(expected);
+    assertThat(p.existingClassification("c1", "123987", "456098")).isEmpty();
   }
 
   @Test
