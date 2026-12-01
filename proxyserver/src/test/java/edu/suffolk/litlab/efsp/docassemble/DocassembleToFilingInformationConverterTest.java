@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hubspot.algebra.Result;
 import edu.suffolk.litlab.efsp.Jurisdiction;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser;
@@ -46,6 +48,7 @@ public class DocassembleToFilingInformationConverterTest {
 
   InterviewToFilingInformationConverter converter;
   CodesParser parser;
+  CodeDatabase cd;
 
   CaseCategory exampleCategory =
       new CaseCategory(
@@ -64,7 +67,7 @@ public class DocassembleToFilingInformationConverterTest {
   @BeforeEach
   public void setUp() throws IOException {
     converter = new DocassembleToFilingInformationConverter(TylerEnv.STAGE);
-    CodeDatabase cd = mock(CodeDatabase.class);
+    cd = mock(CodeDatabase.class);
     when(cd.getCaseCategoriesFor("01")).thenReturn(List.of(exampleCategory));
     when(cd.getCaseCategoryWithCode("01", "123987")).thenReturn(Optional.of(exampleCategory));
     when(cd.getCaseTypesFor("01", "123987", Optional.empty())).thenReturn(List.of(exampleCaseType));
@@ -203,6 +206,52 @@ public class DocassembleToFilingInformationConverterTest {
 
     List<FilingDoc> filingDocs = entities.getFilings();
     assertEquals(1, filingDocs.size());
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+  public void protectedExistingPartyUsesCourtIdAndInternalClassification(boolean masked)
+      throws Exception {
+    ObjectNode input =
+        (ObjectNode) new ObjectMapper().readTree(getFileContents("/existing_is_form_filler.json"));
+    input.put("previous_case_id", "test-case");
+    input.put("efile_case_category", "CONFIDENTIAL");
+    input.put("efile_case_type", "CONFIDENTIAL");
+    if (!masked) {
+      input.remove("efile_case_category");
+      input.remove("efile_case_type");
+    }
+    input.remove("efile_case_subtype");
+    input.putArray("users");
+    input.putArray("other_parties");
+    input.remove("party_to_attorneys");
+    String courtId = "01234567-89ab-cdef-0123-456789abcdef";
+    var document = (ObjectNode) input.path("al_court_bundle").path("elements").get(0);
+    document.putArray("filing_parties").add(courtId);
+    var court = org.mockito.Mockito.spy(new CourtLocationInfo("01", true, true));
+    when(court.hasprotectedcasetypes()).thenReturn(true);
+    when(court.protectedcasereplacementstring()).thenReturn("CONFIDENTIAL");
+    when(cd.getFullLocationInfo("01")).thenReturn(Optional.of(court));
+    var protectedParser =
+        TylerCodesParser.makeParser(
+                cd,
+                null,
+                "01",
+                true,
+                requestedId -> {
+                  assertEquals("test-case", requestedId);
+                  return new CodesParser.CaseClassification("123987", "456098");
+                })
+            .orElseThrow();
+    var result = converter.extractInformation(input.toString(), protectedParser);
+    assertThat(result).isOk();
+    var info = result.unwrapOrElseThrow();
+    assertThat(info.getNewPlaintiffs()).isEmpty();
+    assertThat(info.getNewDefendants()).isEmpty();
+    assertEquals(
+        courtId,
+        info.getFilings().getFirst().getFilingPartyIds().getFirst().getIdentificationString());
+    assertEquals("456098", info.getCaseTypeCode().code());
   }
 
   @Test

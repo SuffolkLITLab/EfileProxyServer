@@ -54,6 +54,17 @@ public class TylerCodesParser implements CodesParser {
       CourtLocationInfo court,
       DataFields allDataFields,
       boolean isIndividual) {
+    this(cd, policy, court, allDataFields, isIndividual, null);
+  }
+
+  private TylerCodesParser(
+      CodeDatabase cd,
+      DevelopmentPolicyParametersType policy,
+      CourtLocationInfo court,
+      DataFields allDataFields,
+      boolean isIndividual,
+      CaseClassificationLookup lookup) {
+    this.classificationLookup = lookup;
     this.cd = cd;
     this.court = court;
     this.policy = policy;
@@ -69,13 +80,46 @@ public class TylerCodesParser implements CodesParser {
     this(cd, policy, court, cd.getDataFields(court.code()), isIndividual);
   }
 
+  @FunctionalInterface
+  public interface CaseClassificationLookup {
+    CaseClassification get(String caseId) throws FilingError;
+  }
+
+  private final CaseClassificationLookup classificationLookup;
+
   public static Optional<CodesParser> makeParser(
       CodeDatabase cd,
       DevelopmentPolicyParametersType policy,
       String courtId,
       boolean isIndividual) {
-    Optional<CourtLocationInfo> locationInfo = cd.getFullLocationInfo(courtId);
-    return locationInfo.map(li -> new TylerCodesParser(cd, policy, li, isIndividual));
+    return makeParser(cd, policy, courtId, isIndividual, null);
+  }
+
+  public static Optional<CodesParser> makeParser(
+      CodeDatabase cd,
+      DevelopmentPolicyParametersType policy,
+      String courtId,
+      boolean isIndividual,
+      CaseClassificationLookup lookup) {
+    return cd.getFullLocationInfo(courtId)
+        .map(
+            location ->
+                new TylerCodesParser(
+                    cd, policy, location, cd.getDataFields(location.code()), isIndividual, lookup));
+  }
+
+  @Override
+  public Optional<CaseClassification> existingClassification(
+      String caseId, String category, String type) throws FilingError {
+    boolean missing = category == null || category.isBlank() || type == null || type.isBlank();
+    boolean masked =
+        court.hasprotectedcasetypes()
+            && category != null
+            && category.equals(court.protectedcasereplacementstring());
+    if (classificationLookup != null && (missing || masked)) {
+      return Optional.of(classificationLookup.get(caseId));
+    }
+    return Optional.empty();
   }
 
   @Override
@@ -343,12 +387,11 @@ public class TylerCodesParser implements CodesParser {
           partyInfo =
               new PartyInfo(codeToAllPartyType.get(role), party.getPartyId(), party.isOrg());
         } else {
-          log.warn(
-              "Existing party {}'s role ({}) still isn't a code?: {}",
-              key,
-              party.getRole(),
-              codeToAllPartyType.keySet());
-          continue;
+          // Historical roles can outlive both catalogs. The authenticated case roster owns this
+          // code.
+          partyInfo =
+              new PartyInfo(
+                  PartyType.MissingType(role, type.code(), court.code()), key, party.isOrg());
         }
       }
       partyInfos.put(party.getPartyId(), partyInfo);
@@ -367,7 +410,7 @@ public class TylerCodesParser implements CodesParser {
       } else {
         log.warn("New party " + key + "'s role (" + party.getRole() + ") isn't a code?");
         if (codeToAllPartyType.isEmpty()) {
-          var allForCourt = cd.getPartyTypeFor(court.code(), type.code());
+          var allForCourt = cd.getPartyTypeFor(court.code(), null);
           codeToAllPartyType =
               allForCourt.stream().collect(Collectors.toMap(pt -> pt.code(), pt -> pt));
         }
@@ -375,11 +418,8 @@ public class TylerCodesParser implements CodesParser {
           partyInfo =
               new PartyInfo(codeToAllPartyType.get(role), party.getPartyId(), party.isOrg());
         } else {
-          partyInfo =
-              new PartyInfo(
-                  PartyType.MissingType(role, type.code(), court.code()),
-                  party.getPartyId(),
-                  party.isOrg());
+          return Result.err(
+              new NoMatchingCode(role, codeToPartyType.keySet().stream().sorted().toList()));
         }
       }
       partyInfos.put(party.getPartyId(), partyInfo);
