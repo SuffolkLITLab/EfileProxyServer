@@ -196,7 +196,36 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
     boolean isIndividual = getIsIndividual(firmFactory, creds);
     var policy =
         policyCacher.getPolicyFor(filingPort, courtId).getDevelopmentPolicyParameters().getValue();
-    return TylerCodesParser.makeParser(cd, policy, courtId, isIndividual);
+    return TylerCodesParser.makeParser(
+        cd,
+        policy,
+        courtId,
+        isIndividual,
+        caseId -> {
+          var response = queryExistingCase(setupRecordPort(creds), courtId, caseId);
+          if (response.getCase() != null && response.getCase().getValue() != null) {
+            var record = response.getCase().getValue();
+            var type =
+                EcfCaseTypeFactory.getCaseAugmentation(record)
+                    .map(aug -> aug.getCaseTypeText())
+                    .map(text -> text.getValue());
+            if (record.getCaseCategoryText() != null && type.isPresent()) {
+              return new CodesParser.CaseClassification(
+                  record.getCaseCategoryText().getValue(), type.get());
+            }
+          }
+          throw FilingError.malformedInterview(
+              "The court did not return the selected case classification.");
+        });
+  }
+
+  private static CaseResponseMessageType queryExistingCase(
+      CourtRecordMDEPort port, String courtId, String caseId) {
+    CaseQueryMessageType query = new CaseQueryMessageType();
+    TylerEcf4Helper.prep(query, courtId);
+    query.setCaseTrackingID(Ecf4Helper.convertString(caseId));
+    query.setCaseQueryCriteria(EcfCaseTypeFactory.getCriteria());
+    return port.getCase(query);
   }
 
   public record CoreMessageAndNames(
@@ -258,11 +287,9 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
                 .toList();
         ComboCaseCodes allCodes;
         if (!isFirstIndexedFiling) {
-          CaseQueryMessageType query = new CaseQueryMessageType();
-          TylerEcf4Helper.prep(query, info.getCourtLocation());
-          query.setCaseTrackingID(Ecf4Helper.convertString(info.getPreviousCaseId().get()));
-          query.setCaseQueryCriteria(EcfCaseTypeFactory.getCriteria());
-          CaseResponseMessageType resp = recordPort.getCase(query);
+          var resp =
+              queryExistingCase(
+                  recordPort, info.getCourtLocation(), info.getPreviousCaseId().get());
           if (resp.getCase() != null && resp.getCase().getValue() != null) {
             if (resp.getCase().getValue().getCaseTitleText() != null) {
               existingCaseTitle = resp.getCase().getValue().getCaseTitleText().getValue();
@@ -316,7 +343,7 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
           var existingParties = exisitingPartips.values();
           log.info("Existing cat, type, and filings: {}, {}, {}", catCode, typeCode, filingCodes);
           var partyTypesRes =
-              parser.vetPartyTypes(newParties, existingParties, typeCode, isFirstIndexedFiling);
+              parser.vetPartyTypes(existingParties, newParties, typeCode, isFirstIndexedFiling);
           if (partyTypesRes.isErr()) {
             var interviewVar =
                 collector.addCodeError(
@@ -331,7 +358,7 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
         } else {
           var partyTypesRes =
               parser.vetPartyTypes(
-                  newParties, List.of(), info.getCaseTypeCode(), isFirstIndexedFiling);
+                  List.of(), newParties, info.getCaseTypeCode(), isFirstIndexedFiling);
           if (partyTypesRes.isErr()) {
             var interviewVar =
                 collector.addCodeError(

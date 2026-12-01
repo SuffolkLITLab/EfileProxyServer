@@ -92,6 +92,32 @@ public class TylerEcfToReturn implements EcfToReturn {
     return new ContactInformation("");
   }
 
+  static String personCasePartyId(List<IdentificationType> ids) {
+    String found = "";
+    for (var id : ids) {
+      if (id.getIdentificationID() == null || id.getIdentificationID().getValue() == null) {
+        continue;
+      }
+      var category = id.getIdentificationCategory();
+      if (category == null && ids.size() == 1) {
+        return id.getIdentificationID().getValue();
+      }
+      if (category != null
+          && category.getValue() instanceof TextType label
+          && "CASEPARTYID".equalsIgnoreCase(label.getValue())) {
+        String value = id.getIdentificationID().getValue();
+        if (value.isBlank()) {
+          continue;
+        }
+        if (!found.isEmpty() && !found.equals(value)) {
+          return "";
+        }
+        found = value;
+      }
+    }
+    return found;
+  }
+
   public LegalPerson toPerson(CaseParticipantType partip) {
     String role = partip.getCaseParticipantRoleCode().getValue();
     var entRep = partip.getEntityRepresentation();
@@ -102,9 +128,7 @@ public class TylerEcfToReturn implements EcfToReturn {
     if (entRep.getValue() instanceof PersonType perType) {
       perEnum = PersonEnum.INDIVIDUAL;
       name = toName(perType.getPersonName());
-      for (IdentificationType idType : perType.getPersonOtherIdentification()) {
-        efmId = idType.getIdentificationID().getValue();
-      }
+      efmId = personCasePartyId(perType.getPersonOtherIdentification());
       contactInfo = toContactInfo(perType.getPersonAugmentation());
     } else if (entRep.getValue() instanceof OrganizationType orgType) {
       perEnum = PersonEnum.BUSINESS;

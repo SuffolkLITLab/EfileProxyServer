@@ -18,6 +18,7 @@ import edu.suffolk.litlab.efsp.ecfcodes.NameAndCodeType;
 import edu.suffolk.litlab.efsp.model.ContactInformation.PhoneType;
 import edu.suffolk.litlab.efsp.model.OptionalService;
 import edu.suffolk.litlab.efsp.model.PartyId;
+import edu.suffolk.litlab.efsp.model.Person;
 import edu.suffolk.litlab.efsp.utils.FilingError;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -81,6 +82,26 @@ public class TylerCodesParserTest {
 
     var loc = new CourtLocationInfo("01", true, false);
     parser = new TylerCodesParser(cd, null, loc, dataFields, true);
+  }
+
+  @Test
+  public void retiredRoleIsValidOnlyForAnExistingParticipant() {
+    Person existing = mock(Person.class);
+    var id = PartyId.Already("court-id");
+    when(existing.getPartyId()).thenReturn(id);
+    when(existing.getRole()).thenReturn(Optional.of("retired-role"));
+    when(existing.isOrg()).thenReturn(true);
+    var roles =
+        parser
+            .vetPartyTypes(List.of(existing), List.of(), exampleCaseType, false)
+            .unwrapOrElseThrow();
+    assertThat(roles.get(id).type().code()).isEqualTo("retired-role");
+    assertThat(roles.get(id).isOrg()).isTrue();
+    Person added = mock(Person.class);
+    when(added.getPartyId()).thenReturn(PartyId.CurrentFilingNew("new-id"));
+    when(added.getRole()).thenReturn(Optional.of("retired-role"));
+    assertThat(parser.vetPartyTypes(List.of(existing), List.of(added), exampleCaseType, false))
+        .isErr();
   }
 
   @Test

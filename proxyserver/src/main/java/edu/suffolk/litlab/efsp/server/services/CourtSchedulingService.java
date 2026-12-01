@@ -366,7 +366,7 @@ public class CourtSchedulingService {
               info.getFilings().stream().map(f -> (FilingCode) f.getFilingCode()).toList();
           var existingPartyList = existingParties.get().values();
           var partyTypesRes =
-              parser.vetPartyTypes(newParties, existingPartyList, typeCode, isFirstIndexedFiling);
+              parser.vetPartyTypes(existingPartyList, newParties, typeCode, isFirstIndexedFiling);
           if (partyTypesRes.isErr()) {
             var interviewVar =
                 collector.addCodeError(
@@ -385,7 +385,7 @@ public class CourtSchedulingService {
         } else {
           var partyTypesRes =
               parser.vetPartyTypes(
-                  newParties, List.of(), info.getCaseTypeCode(), isFirstIndexedFiling);
+                  List.of(), newParties, info.getCaseTypeCode(), isFirstIndexedFiling);
           if (partyTypesRes.isErr()) {
             var interviewVar =
                 collector.addCodeError(

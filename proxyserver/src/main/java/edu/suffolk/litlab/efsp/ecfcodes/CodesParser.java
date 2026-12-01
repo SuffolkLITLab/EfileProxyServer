@@ -26,6 +26,14 @@ import java.util.regex.Pattern;
  * into slightly more strict types).
  */
 public interface CodesParser extends AutoCloseable {
+  record CaseClassification(String category, String type) {}
+
+  /** Resolve omitted or masked classification from the authenticated existing case. */
+  default Optional<CaseClassification> existingClassification(
+      String caseId, String category, String type) throws FilingError {
+    return Optional.empty();
+  }
+
   // Types specifically for errors.
   // spotless:off
   public sealed interface CodeError {}

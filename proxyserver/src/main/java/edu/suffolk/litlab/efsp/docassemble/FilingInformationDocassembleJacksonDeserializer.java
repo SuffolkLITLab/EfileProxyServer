@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 import com.fasterxml.jackson.databind.node.NullNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import com.hubspot.algebra.Result;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser.AttorneyError;
@@ -235,6 +236,18 @@ public class FilingInformationDocassembleJacksonDeserializer
     entities.setLowerCourtInfo(extractLowerCourt(node, collector));
 
     JsonNode category = node.get("efile_case_category");
+    JsonNode type = node.get("efile_case_type");
+    if (entities.getPreviousCaseId().isPresent()) {
+      var classification =
+          parser.existingClassification(
+              entities.getPreviousCaseId().get(),
+              category == null ? null : category.textValue(),
+              type == null ? null : type.textValue());
+      if (classification.isPresent()) {
+        category = TextNode.valueOf(classification.get().category());
+        type = TextNode.valueOf(classification.get().type());
+      }
+    }
     var varCaseCat =
         collector
             .varBuilder()
@@ -262,7 +275,6 @@ public class FilingInformationDocassembleJacksonDeserializer
       collector.addRequired(var);
     }
 
-    JsonNode type = node.get("efile_case_type");
     var varCaseBuilder =
         collector.varBuilder().name("efile_case_type").description("").currentVal(type);
     if (type != null && type.isTextual()) {

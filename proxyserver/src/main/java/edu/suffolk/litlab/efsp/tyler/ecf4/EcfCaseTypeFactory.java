@@ -149,9 +149,7 @@ public class EcfCaseTypeFactory {
               (xmlName.getPersonSurName() != null) ? xmlName.getPersonSurName().getValue() : "";
           name = new Name(firstName, middleName, lastName);
         }
-        for (IdentificationType idType : perType.getPersonOtherIdentification()) {
-          efmId = idType.getIdentificationID().getValue();
-        }
+        efmId = TylerEcfToReturn.personCasePartyId(perType.getPersonOtherIdentification());
       } else if (entRep.getValue() instanceof OrganizationType orgType) {
         isOrg = true;
         IdentificationType idType = orgType.getOrganizationIdentification().getValue();
