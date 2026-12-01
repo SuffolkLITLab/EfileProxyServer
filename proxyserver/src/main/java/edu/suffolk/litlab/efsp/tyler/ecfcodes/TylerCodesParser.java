@@ -112,10 +112,12 @@ public class TylerCodesParser implements CodesParser {
   public Optional<CaseClassification> existingClassification(
       String caseId, String category, String type) throws FilingError {
     boolean missing = category == null || category.isBlank() || type == null || type.isBlank();
+    String replacement = court.protectedcasereplacementstring();
     boolean masked =
         court.hasprotectedcasetypes()
-            && category != null
-            && category.equals(court.protectedcasereplacementstring());
+            && replacement != null
+            && !replacement.isBlank()
+            && (replacement.equals(category) || replacement.equals(type));
     if (classificationLookup != null && (missing || masked)) {
       return Optional.of(classificationLookup.get(caseId));
     }

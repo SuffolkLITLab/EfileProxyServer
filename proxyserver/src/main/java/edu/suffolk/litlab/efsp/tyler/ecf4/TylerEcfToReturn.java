@@ -93,22 +93,25 @@ public class TylerEcfToReturn implements EcfToReturn {
   }
 
   static String personCasePartyId(List<IdentificationType> ids) {
+    if (ids == null) {
+      return "";
+    }
     String found = "";
     for (var id : ids) {
       if (id.getIdentificationID() == null || id.getIdentificationID().getValue() == null) {
         continue;
       }
+      String value = id.getIdentificationID().getValue().strip();
+      if (value.isBlank()) {
+        continue;
+      }
       var category = id.getIdentificationCategory();
       if (category == null && ids.size() == 1) {
-        return id.getIdentificationID().getValue();
+        return value;
       }
       if (category != null
           && category.getValue() instanceof TextType label
           && "CASEPARTYID".equalsIgnoreCase(label.getValue())) {
-        String value = id.getIdentificationID().getValue();
-        if (value.isBlank()) {
-          continue;
-        }
         if (!found.isEmpty() && !found.equals(value)) {
           return "";
         }

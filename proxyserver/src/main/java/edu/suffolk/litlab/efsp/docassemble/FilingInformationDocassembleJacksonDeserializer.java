@@ -238,14 +238,18 @@ public class FilingInformationDocassembleJacksonDeserializer
     JsonNode category = node.get("efile_case_category");
     JsonNode type = node.get("efile_case_type");
     if (entities.getPreviousCaseId().isPresent()) {
-      var classification =
-          parser.existingClassification(
-              entities.getPreviousCaseId().get(),
-              category == null ? null : category.textValue(),
-              type == null ? null : type.textValue());
-      if (classification.isPresent()) {
-        category = TextNode.valueOf(classification.get().category());
-        type = TextNode.valueOf(classification.get().type());
+      try {
+        var classification =
+            parser.existingClassification(
+                entities.getPreviousCaseId().get(),
+                category == null ? null : category.textValue(),
+                type == null ? null : type.textValue());
+        if (classification.isPresent()) {
+          category = TextNode.valueOf(classification.get().category());
+          type = TextNode.valueOf(classification.get().type());
+        }
+      } catch (FilingError err) {
+        collector.error(err);
       }
     }
     var varCaseCat =
