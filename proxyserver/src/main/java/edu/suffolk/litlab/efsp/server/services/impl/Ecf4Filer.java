@@ -205,13 +205,17 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
           var response = queryExistingCase(setupRecordPort(creds), courtId, caseId);
           if (response.getCase() != null && response.getCase().getValue() != null) {
             var record = response.getCase().getValue();
+            var category =
+                Optional.ofNullable(record.getCaseCategoryText())
+                    .map(text -> text.getValue())
+                    .filter(val -> !val.isBlank());
             var type =
                 EcfCaseTypeFactory.getCaseAugmentation(record)
                     .map(aug -> aug.getCaseTypeText())
-                    .map(text -> text.getValue());
-            if (record.getCaseCategoryText() != null && type.isPresent()) {
-              return new CodesParser.CaseClassification(
-                  record.getCaseCategoryText().getValue(), type.get());
+                    .map(text -> text.getValue())
+                    .filter(val -> !val.isBlank());
+            if (category.isPresent() && type.isPresent()) {
+              return new CodesParser.CaseClassification(category.get(), type.get());
             }
           }
           throw FilingError.malformedInterview(

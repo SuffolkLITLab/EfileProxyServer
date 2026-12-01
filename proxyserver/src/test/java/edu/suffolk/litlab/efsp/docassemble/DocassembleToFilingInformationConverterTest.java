@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,6 +41,8 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -208,16 +211,20 @@ public class DocassembleToFilingInformationConverterTest {
     assertEquals(1, filingDocs.size());
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
-  @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
-  public void protectedExistingPartyUsesCourtIdAndInternalClassification(boolean masked)
+  @ParameterizedTest
+  @ValueSource(strings = {"both_masked", "type_masked", "omitted"})
+  public void protectedExistingPartyUsesCourtIdAndInternalClassification(String mode)
       throws Exception {
     ObjectNode input =
         (ObjectNode) new ObjectMapper().readTree(getFileContents("/existing_is_form_filler.json"));
     input.put("previous_case_id", "test-case");
-    input.put("efile_case_category", "CONFIDENTIAL");
-    input.put("efile_case_type", "CONFIDENTIAL");
-    if (!masked) {
+    if (mode.equals("both_masked")) {
+      input.put("efile_case_category", "CONFIDENTIAL");
+      input.put("efile_case_type", "CONFIDENTIAL");
+    } else if (mode.equals("type_masked")) {
+      input.put("efile_case_category", "123987");
+      input.put("efile_case_type", "CONFIDENTIAL");
+    } else {
       input.remove("efile_case_category");
       input.remove("efile_case_type");
     }
@@ -228,7 +235,7 @@ public class DocassembleToFilingInformationConverterTest {
     String courtId = "01234567-89ab-cdef-0123-456789abcdef";
     var document = (ObjectNode) input.path("al_court_bundle").path("elements").get(0);
     document.putArray("filing_parties").add(courtId);
-    var court = org.mockito.Mockito.spy(new CourtLocationInfo("01", true, true));
+    var court = spy(new CourtLocationInfo("01", true, true));
     when(court.hasprotectedcasetypes()).thenReturn(true);
     when(court.protectedcasereplacementstring()).thenReturn("CONFIDENTIAL");
     when(cd.getFullLocationInfo("01")).thenReturn(Optional.of(court));

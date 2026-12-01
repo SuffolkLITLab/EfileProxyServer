@@ -30,5 +30,8 @@ class PersonCasePartyIdTest {
         "", TylerEcfToReturn.personCasePartyId(List.of(court, id("CASEPARTYID", "different"))));
     assertEquals("", TylerEcfToReturn.personCasePartyId(List.of(unrelated)));
     assertEquals("legacy", TylerEcfToReturn.personCasePartyId(List.of(id(null, "legacy"))));
+    assertEquals("legacy", TylerEcfToReturn.personCasePartyId(List.of(id(null, " legacy "))));
+    assertEquals("", TylerEcfToReturn.personCasePartyId(List.of(id(null, "   "))));
+    assertEquals("", TylerEcfToReturn.personCasePartyId(null));
   }
 }
