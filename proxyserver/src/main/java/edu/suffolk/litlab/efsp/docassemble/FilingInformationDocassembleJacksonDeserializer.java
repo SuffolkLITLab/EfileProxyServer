@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 import com.fasterxml.jackson.databind.node.NullNode;
-import com.fasterxml.jackson.databind.node.TextNode;
 import com.hubspot.algebra.Result;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser.AttorneyError;
@@ -109,11 +108,20 @@ public class FilingInformationDocassembleJacksonDeserializer
       throw err;
     }
     FilingInformation entities = new FilingInformation();
-    entities.setPreviousCaseId(extractNullableString(node.get("previous_case_id")));
+    var prevCaseId = extractNullableString(node.get("previous_case_id"));
+    var existingCase = parser.existingCase(prevCaseId);
+    if (existingCase.isErr()) {
+      throw FilingError.malformedInterview(
+          "Could not find case from tracking number ("
+              + prevCaseId
+              + "), tyler error was: "
+              + existingCase.expectErr(""));
+    }
+    entities.setPreviousCase(existingCase.expect(""));
     entities.setCaseDocketNumber(extractNullableString(node.get("docket_number")));
-    boolean isFirstIndexedFiling = entities.getPreviousCaseId().isEmpty();
+    boolean isFirstIndexedFiling = entities.getPreviousCase().isEmpty();
     boolean isInitialFiling =
-        entities.getPreviousCaseId().isEmpty() && entities.getCaseDocketNumber().isEmpty();
+        entities.getPreviousCase().isEmpty() && entities.getCaseDocketNumber().isEmpty();
 
     List<Person> users = collectPeople(node, "users", parser, collector);
     List<Person> otherParties = collectPeople(node, "other_parties", parser, collector);
@@ -235,54 +243,64 @@ public class FilingInformationDocassembleJacksonDeserializer
         extractServiceContacts(node.get("service_contacts"), varToPartyId, collector));
     entities.setLowerCourtInfo(extractLowerCourt(node, collector));
 
-    JsonNode category = node.get("efile_case_category");
-    JsonNode type = node.get("efile_case_type");
-    if (entities.getPreviousCaseId().isPresent()) {
-      try {
-        var classification =
-            parser.existingClassification(
-                entities.getPreviousCaseId().get(),
-                category == null ? null : category.textValue(),
-                type == null ? null : type.textValue());
-        if (classification.isPresent()) {
-          category = TextNode.valueOf(classification.get().category());
-          type = TextNode.valueOf(classification.get().type());
-        }
-      } catch (FilingError err) {
-        collector.error(err);
-      }
-    }
+    JsonNode categoryNode = node.get("efile_case_category");
+    Optional<String> categoryCodeStr =
+        entities
+            .getPreviousCase()
+            .map(c -> c.caseCategory().code())
+            .or(
+                () -> {
+                  if (categoryNode != null && !categoryNode.isNull() && categoryNode.isTextual()) {
+                    log.info("Using case category from JSON input: {}", categoryNode.asText());
+                    return Optional.of(categoryNode.asText());
+                  }
+                  return Optional.empty();
+                });
     var varCaseCat =
         collector
             .varBuilder()
             .name("efile_case_category")
             .description("The top-level case category")
-            .currentVal(category);
-    log.info("Finding case category: {}", category);
-    if (category != null && !category.isNull() && category.isTextual()) {
-      var res = parser.vetCaseCat(category.asText());
+            .currentVal(categoryCodeStr);
+    log.info("Finding case category: {}", categoryCodeStr);
+    if (categoryCodeStr.isPresent()) {
+      var res = parser.vetCaseCat(categoryCodeStr.get());
       res.ifOk(
           code -> {
             log.info("Setting case category code of {}", code);
             entities.setCaseCategoryCode(code);
           });
       if (res.isErr()) {
-        log.info("Failed to find case category: {}", category.asText());
+        log.info("Failed to find case category: {}", categoryCodeStr.get());
         var variable = collector.addCodeError(res.expectErr("checked err above"), varCaseCat);
         // Foundational error: Category is sorely needed
         throw FilingError.wrongValue(variable);
       }
     } else if (isFirstIndexedFiling) {
-      log.info("No case category?: {}", category);
+      log.info("No case category?: {}", categoryCodeStr);
       // TODO: show the options?
       InterviewVariable var = varCaseCat.build();
       collector.addRequired(var);
     }
 
+    JsonNode typeNode = node.get("efile_case_type");
+    Optional<String> typeNameStr =
+        entities
+            .getPreviousCase()
+            .map(c -> c.caseType().code())
+            .or(
+                () -> {
+                  if (typeNode != null && !typeNode.isNull() && typeNode.isTextual()) {
+                    log.info("Using case type from JSON input: {}", typeNode.asText());
+                    return Optional.of(typeNode.asText());
+                  }
+                  return Optional.empty();
+                });
     var varCaseBuilder =
-        collector.varBuilder().name("efile_case_type").description("").currentVal(type);
-    if (type != null && type.isTextual()) {
-      var res = parser.vetCaseType(type.asText(), entities.getCaseCategoryCode(), isInitialFiling);
+        collector.varBuilder().name("efile_case_type").description("").currentVal(typeNameStr);
+    if (typeNameStr.isPresent()) {
+      var res =
+          parser.vetCaseType(typeNameStr.get(), entities.getCaseCategoryCode(), isInitialFiling);
       res.ifOk(
           code -> {
             entities.setCaseTypeCode(code);

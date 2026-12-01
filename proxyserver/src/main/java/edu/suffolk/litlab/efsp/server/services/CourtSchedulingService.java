@@ -26,7 +26,6 @@ import ecf4.latest.https.docs_oasis_open_org.legalxml_courtfiling.ns.v5_0.reserv
 import ecf4.latest.https.docs_oasis_open_org.legalxml_courtfiling.ns.v5_0.wsdl.courtschedulingmde.CourtSchedulingMDE;
 import ecf4.latest.https.docs_oasis_open_org.legalxml_courtfiling.ns.v5_0.wsdl.courtschedulingmde.CourtSchedulingMDE_Service;
 import ecf4.latest.oasis.names.tc.legalxml_courtfiling.schema.xsd.casequerymessage_4.CaseQueryMessageType;
-import ecf4.latest.oasis.names.tc.legalxml_courtfiling.schema.xsd.caseresponsemessage_4.CaseResponseMessageType;
 import ecf4.latest.oasis.names.tc.legalxml_courtfiling.wsdl.webservicesprofile_definitions_4_0.CourtRecordMDEPort;
 import ecf4.latest.oasis.names.tc.legalxml_courtfiling.wsdl.webservicesprofile_definitions_4_0.FilingReviewMDEPort;
 import ecf4.latest.tyler.ecf.v5_0.extensions.common.CourtScheduleType;
@@ -41,10 +40,12 @@ import edu.suffolk.litlab.efsp.ecfcodes.NameAndCode;
 import edu.suffolk.litlab.efsp.model.FilingInformation;
 import edu.suffolk.litlab.efsp.model.PartyId;
 import edu.suffolk.litlab.efsp.model.Person;
+import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import edu.suffolk.litlab.efsp.server.auth.EfspSecurityContext;
 import edu.suffolk.litlab.efsp.server.auth.NeedsAuthorization;
 import edu.suffolk.litlab.efsp.server.auth.UserCreds;
 import edu.suffolk.litlab.efsp.server.logging.MDCWrappers;
+import edu.suffolk.litlab.efsp.server.services.impl.TylerCaseSearch;
 import edu.suffolk.litlab.efsp.server.utils.EndpointReflection;
 import edu.suffolk.litlab.efsp.server.utils.PolicyCacher;
 import edu.suffolk.litlab.efsp.server.utils.ServiceHelpers;
@@ -57,6 +58,7 @@ import edu.suffolk.litlab.efsp.tyler.ecf4.EcfCaseTypeFactory;
 import edu.suffolk.litlab.efsp.tyler.ecf4.EcfCourtSpecificSerializer;
 import edu.suffolk.litlab.efsp.tyler.ecf4.Ecfv5CaseTypeFactory;
 import edu.suffolk.litlab.efsp.tyler.ecf4.Ecfv5XmlHelper;
+import edu.suffolk.litlab.efsp.tyler.ecf4.TylerEcfToReturn;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CaseCategory;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CodeDatabase;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.ComboCaseCodes;
@@ -292,7 +294,15 @@ public class CourtSchedulingService {
               cd,
               policy.getDevelopmentPolicyParameters().getValue(),
               locationInfo.get(),
-              isIndividual);
+              isIndividual,
+              caseId -> {
+                Optional<CourtRecordMDEPort> recordPort = setupRecordPort(userCreds);
+                if (recordPort.isEmpty()) {
+                  return Result.err(
+                      "Can't make connection to retrieve court records for subsequent case");
+                }
+                return queryExistingCase(recordPort.get(), courtId, caseId, cd);
+              });
       Result<FilingInformation, FilingError> res =
           converterMap.get(mediaType.toString()).traverseInterview(allVars, parser, collector);
       if (res.isErr()) {
@@ -308,59 +318,24 @@ public class CourtSchedulingService {
       try {
         EcfCourtSpecificSerializer serializer = new EcfCourtSpecificSerializer();
         boolean isInitialFiling =
-            info.getPreviousCaseId().isEmpty() && info.getCaseDocketNumber().isEmpty();
-        boolean isFirstIndexedFiling = info.getPreviousCaseId().isEmpty();
+            info.getPreviousCase().isEmpty() && info.getCaseDocketNumber().isEmpty();
+        boolean isFirstIndexedFiling = info.getPreviousCase().isEmpty();
         ComboCaseCodes allCodes;
         Optional<Map<PartyId, Person>> existingParties = Optional.empty();
         var newParties =
             Stream.concat(info.getNewPlaintiffs().stream(), info.getNewDefendants().stream())
                 .toList();
         if (!isFirstIndexedFiling) {
-          Optional<CourtRecordMDEPort> recordPort = setupRecordPort(userCreds);
-          if (recordPort.isEmpty()) {
-            return Response.status(500)
-                .entity("Can't make connection to retrieve court records for subsequent case")
-                .build();
-          }
-          CaseQueryMessageType query = new CaseQueryMessageType();
-          TylerEcf4Helper.prep(query, info.getCourtLocation());
-          query.setCaseTrackingID(Ecf4Helper.convertString(info.getPreviousCaseId().get()));
-          query.setCaseQueryCriteria(EcfCaseTypeFactory.getCriteria());
-          CaseResponseMessageType resp = recordPort.get().getCase(query);
-          String catStr = resp.getCase().getValue().getCaseCategoryText().getValue();
-          var catRes = parser.vetCaseCat(catStr);
-          if (catRes.isErr()) {
-            var variable =
-                collector.addCodeError(
-                    catRes.expectErr(""),
-                    collector
-                        .varBuilder()
-                        .name("case category (fom the court)")
-                        .description("(shouldn't be wrong)"));
-            // Foundational error: Category is sorely needed
-            throw FilingError.wrongValue(variable);
-          }
-          NameAndCode catCode = catRes.expect("");
-          String typeStr =
-              EcfCaseTypeFactory.getCaseAugmentation(resp.getCase().getValue())
-                  .get()
-                  .getCaseTypeText()
-                  .getValue();
-          var typeRes = parser.vetCaseType(typeStr, catCode, isInitialFiling);
-          if (typeRes.isErr()) {
-            collector.addCodeError(
-                typeRes.expectErr(""),
-                collector
-                    .varBuilder()
-                    .name("case type (fom tyler)")
-                    .description("(shouldn't be wrong)"));
-          }
-          NameAndCode typeCode = typeRes.expect("");
-          existingParties = EcfCaseTypeFactory.getCaseParticipants(resp.getCase().getValue());
+          CaseResponse resp = info.getPreviousCase().get();
+          NameAndCode catCode = resp.caseCategory();
+          NameAndCode typeCode = resp.caseType();
+          existingParties =
+              Optional.of(EcfCaseTypeFactory.getCaseParticipants(resp.participants()));
           if (existingParties.isEmpty()) {
             log.info("Couldn't get exsting parties?");
             throw FilingError.serverError(
-                "Couldn't get existing parties for case " + info.getPreviousCaseId().get());
+                "Couldn't get existing parties for case "
+                    + info.getPreviousCase().get().docketId());
           }
           List<FilingCode> filingCodes =
               info.getFilings().stream().map(f -> (FilingCode) f.getFilingCode()).toList();
@@ -481,6 +456,20 @@ public class CourtSchedulingService {
         return Response.status(422).entity(collector.jsonSummary()).build();
       }
     }
+  }
+
+  private Result<CaseResponse, String> queryExistingCase(
+      CourtRecordMDEPort port, String courtId, String caseId, CodeDatabase cd) {
+    CaseQueryMessageType query = new CaseQueryMessageType();
+    TylerEcf4Helper.prep(query, courtId);
+    query.setCaseTrackingID(Ecf4Helper.convertString(caseId));
+    query.setCaseQueryCriteria(EcfCaseTypeFactory.getCriteria());
+    var response = port.getCase(query);
+    if (TylerCaseSearch.hasError(response) >= 400) {
+      return Result.err(response.getError().toString());
+    }
+    var ecfToReturn = new TylerEcfToReturn(response.getCase().getValue(), cd);
+    return Result.ok(ecfToReturn.toCase());
   }
 
   @POST

@@ -126,7 +126,7 @@ public class EcfCaseTypeFactory {
           InfoCollector collector)
           throws SQLException, FilingError {
     JAXBElement<gov.niem.niem.domains.jxdm._4.CaseAugmentationType> caseAug =
-        makeNiemCaseAug(courtLocation, info.getPreviousCaseId());
+        makeNiemCaseAug(courtLocation, info.getPreviousCase().map(c -> c.trackingId()));
     var pair =
         makeEcfCaseAug(
             courtLocation,
@@ -147,7 +147,7 @@ public class EcfCaseTypeFactory {
               ecfAug,
               info.getCaseDocketNumber(),
               comboCodes.cat(),
-              info.getPreviousCaseId(),
+              info.getPreviousCase().map(c -> c.trackingId()),
               info.getAmountInControversy(),
               // TODO(brycew): better cause of action default?
               info.getCauseOfActionCode().orElse(""));
@@ -157,7 +157,7 @@ public class EcfCaseTypeFactory {
               caseAug,
               ecfAug,
               info.getCaseDocketNumber(),
-              info.getPreviousCaseId(),
+              info.getPreviousCase().map(c -> c.trackingId()),
               info.isContestedCase());
     } else if (ecftype == EcfCaseTypes.AppellateCase) {
       myCase = makeAppellateCaseType(caseAug, ecfAug, info, collector);
@@ -486,7 +486,8 @@ public class EcfCaseTypeFactory {
             docket -> {
               appl.setCaseDocketID(Ecf4Helper.convertString(docket));
             });
-    info.getPreviousCaseId()
+    info.getPreviousCase()
+        .map(c -> c.trackingId())
         .ifPresent(
             trackingId -> {
               appl.setCaseTrackingID(Ecf4Helper.convertString(trackingId));

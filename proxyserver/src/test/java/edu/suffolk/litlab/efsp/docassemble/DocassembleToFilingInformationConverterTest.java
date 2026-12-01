@@ -11,10 +11,12 @@ import static org.mockito.Mockito.when;
 import com.hubspot.algebra.Result;
 import edu.suffolk.litlab.efsp.Jurisdiction;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser;
+import edu.suffolk.litlab.efsp.ecfcodes.NameAndCodeType;
 import edu.suffolk.litlab.efsp.model.ContactInformation.PhoneType;
 import edu.suffolk.litlab.efsp.model.FilingDoc;
 import edu.suffolk.litlab.efsp.model.FilingInformation;
 import edu.suffolk.litlab.efsp.model.Person;
+import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import edu.suffolk.litlab.efsp.tyler.TylerEnv;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CaseCategory;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CaseType;
@@ -93,7 +95,31 @@ public class DocassembleToFilingInformationConverterTest {
                         "PartyAttorney",
                         new DataFieldRow("PartyAttorney", "Attorney", true, false, "adams")))));
     var loc = new CourtLocationInfo("01", true, true);
-    parser = new TylerCodesParser(cd, null, loc, true);
+    parser =
+        new TylerCodesParser(
+            cd,
+            null,
+            loc,
+            true,
+            (caseId) -> {
+              if (caseId.equals(
+                  "a08f60c4-832c-48b9-8ce0-7563a6613aaa")) { // existing_is_form_filler
+                return Result.ok(
+                    new CaseResponse(
+                        List.of(),
+                        Map.of(),
+                        new NameAndCodeType("Test Category", "123987"),
+                        new NameAndCodeType("Test Case Type", "456098"),
+                        null,
+                        null,
+                        "2022EV12",
+                        caseId,
+                        "01",
+                        List.of(),
+                        true));
+              }
+              return Result.ok(CaseResponse.minimum(caseId, loc.code()));
+            });
   }
 
   private String getFileContents(String inFileName) throws IOException {

@@ -15,6 +15,7 @@ import edu.suffolk.litlab.efsp.model.PartyId;
 import edu.suffolk.litlab.efsp.model.PartyInfo;
 import edu.suffolk.litlab.efsp.model.Person;
 import edu.suffolk.litlab.efsp.model.Person.Gender;
+import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import edu.suffolk.litlab.efsp.tyler.Ecf4Helper;
 import edu.suffolk.litlab.efsp.utils.FilingError;
 import java.math.BigDecimal;
@@ -53,18 +54,9 @@ public class TylerCodesParser implements CodesParser {
       DevelopmentPolicyParametersType policy,
       CourtLocationInfo court,
       DataFields allDataFields,
-      boolean isIndividual) {
-    this(cd, policy, court, allDataFields, isIndividual, null);
-  }
-
-  private TylerCodesParser(
-      CodeDatabase cd,
-      DevelopmentPolicyParametersType policy,
-      CourtLocationInfo court,
-      DataFields allDataFields,
       boolean isIndividual,
-      CaseClassificationLookup lookup) {
-    this.classificationLookup = lookup;
+      CaseLookup lookup) {
+    this.caseLookup = lookup;
     this.cd = cd;
     this.court = court;
     this.policy = policy;
@@ -76,16 +68,17 @@ public class TylerCodesParser implements CodesParser {
       CodeDatabase cd,
       DevelopmentPolicyParametersType policy,
       CourtLocationInfo court,
-      boolean isIndividual) {
-    this(cd, policy, court, cd.getDataFields(court.code()), isIndividual);
+      boolean isIndividual,
+      CaseLookup lookup) {
+    this(cd, policy, court, cd.getDataFields(court.code()), isIndividual, lookup);
   }
 
   @FunctionalInterface
-  public interface CaseClassificationLookup {
-    CaseClassification get(String caseId) throws FilingError;
+  public interface CaseLookup {
+    Result<CaseResponse, String> get(String caseId) throws FilingError;
   }
 
-  private final CaseClassificationLookup classificationLookup;
+  private final CaseLookup caseLookup;
 
   public static Optional<CodesParser> makeParser(
       CodeDatabase cd,
@@ -100,7 +93,7 @@ public class TylerCodesParser implements CodesParser {
       DevelopmentPolicyParametersType policy,
       String courtId,
       boolean isIndividual,
-      CaseClassificationLookup lookup) {
+      CaseLookup lookup) {
     return cd.getFullLocationInfo(courtId)
         .map(
             location ->
@@ -109,19 +102,17 @@ public class TylerCodesParser implements CodesParser {
   }
 
   @Override
-  public Optional<CaseClassification> existingClassification(
-      String caseId, String category, String type) throws FilingError {
-    boolean missing = category == null || category.isBlank() || type == null || type.isBlank();
-    String replacement = court.protectedcasereplacementstring();
-    boolean masked =
-        court.hasprotectedcasetypes()
-            && replacement != null
-            && !replacement.isBlank()
-            && (replacement.equals(category) || replacement.equals(type));
-    if (classificationLookup != null && (missing || masked)) {
-      return Optional.of(classificationLookup.get(caseId));
+  public Result<Optional<CaseResponse>, ExistingCaseNotFound> existingCase(String caseId)
+      throws FilingError {
+    if (caseId != null && !caseId.isBlank()) {
+      var result = caseLookup.get(caseId);
+      if (result.isErr()) {
+        return Result.err(new ExistingCaseNotFound(result.expectErr("")));
+      } else {
+        return Result.ok(Optional.of(result.expect("")));
+      }
     }
-    return Optional.empty();
+    return Result.ok(Optional.empty());
   }
 
   @Override

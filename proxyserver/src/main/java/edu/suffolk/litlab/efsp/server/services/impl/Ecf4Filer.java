@@ -11,7 +11,6 @@ import ecf4.latest.gov.niem.niem.niem_core._2.IdentificationType;
 import ecf4.latest.gov.niem.niem.niem_core._2.TextType;
 import ecf4.latest.gov.niem.niem.proxy.xsd._2.Date;
 import ecf4.latest.oasis.names.tc.legalxml_courtfiling.schema.xsd.casequerymessage_4.CaseQueryMessageType;
-import ecf4.latest.oasis.names.tc.legalxml_courtfiling.schema.xsd.caseresponsemessage_4.CaseResponseMessageType;
 import ecf4.latest.oasis.names.tc.legalxml_courtfiling.schema.xsd.commontypes_4.ElectronicServiceInformationType;
 import ecf4.latest.oasis.names.tc.legalxml_courtfiling.schema.xsd.commontypes_4.QueryMessageType;
 import ecf4.latest.oasis.names.tc.legalxml_courtfiling.schema.xsd.corefilingmessage_4.CoreFilingMessageType;
@@ -55,6 +54,7 @@ import edu.suffolk.litlab.efsp.model.FilingResult;
 import edu.suffolk.litlab.efsp.model.Name;
 import edu.suffolk.litlab.efsp.model.PartyId;
 import edu.suffolk.litlab.efsp.model.Person;
+import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import edu.suffolk.litlab.efsp.server.auth.UserCreds;
 import edu.suffolk.litlab.efsp.server.services.api.EfmCheckableFilingInterface;
 import edu.suffolk.litlab.efsp.server.utils.PolicyCacher;
@@ -73,6 +73,7 @@ import edu.suffolk.litlab.efsp.tyler.TylerUserFactory;
 import edu.suffolk.litlab.efsp.tyler.ecf4.EcfCaseTypeFactory;
 import edu.suffolk.litlab.efsp.tyler.ecf4.EcfCourtSpecificSerializer;
 import edu.suffolk.litlab.efsp.tyler.ecf4.PaymentFactory;
+import edu.suffolk.litlab.efsp.tyler.ecf4.TylerEcfToReturn;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CaseCategory;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CaseType;
 import edu.suffolk.litlab.efsp.tyler.ecfcodes.CodeDatabase;
@@ -202,34 +203,22 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
         courtId,
         isIndividual,
         caseId -> {
-          var response = queryExistingCase(setupRecordPort(creds), courtId, caseId);
-          if (response.getCase() != null && response.getCase().getValue() != null) {
-            var record = response.getCase().getValue();
-            var category =
-                Optional.ofNullable(record.getCaseCategoryText())
-                    .map(text -> text.getValue())
-                    .filter(val -> !val.isBlank());
-            var type =
-                EcfCaseTypeFactory.getCaseAugmentation(record)
-                    .map(aug -> aug.getCaseTypeText())
-                    .map(text -> text.getValue())
-                    .filter(val -> !val.isBlank());
-            if (category.isPresent() && type.isPresent()) {
-              return new CodesParser.CaseClassification(category.get(), type.get());
-            }
-          }
-          throw FilingError.malformedInterview(
-              "The court did not return the selected case classification.");
+          return queryExistingCase(setupRecordPort(creds), courtId, caseId, cd);
         });
   }
 
-  private static CaseResponseMessageType queryExistingCase(
-      CourtRecordMDEPort port, String courtId, String caseId) {
+  private Result<CaseResponse, String> queryExistingCase(
+      CourtRecordMDEPort port, String courtId, String caseId, CodeDatabase cd) {
     CaseQueryMessageType query = new CaseQueryMessageType();
     TylerEcf4Helper.prep(query, courtId);
     query.setCaseTrackingID(Ecf4Helper.convertString(caseId));
     query.setCaseQueryCriteria(EcfCaseTypeFactory.getCriteria());
-    return port.getCase(query);
+    var response = port.getCase(query);
+    if (TylerCaseSearch.hasError(response) >= 400) {
+      return Result.err(response.getError().toString());
+    }
+    var ecfToReturn = new TylerEcfToReturn(response.getCase().getValue(), cd);
+    return Result.ok(ecfToReturn.toCase());
   }
 
   public record CoreMessageAndNames(
@@ -243,7 +232,6 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
       InfoCollector collector,
       UserCreds creds,
       FilingReviewMDEPort filingPort,
-      CourtRecordMDEPort recordPort,
       QueryType queryType)
       throws FilingError {
     String existingCaseTitle = null;
@@ -263,7 +251,7 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
 
       if (!locationInfo.allowfilingintononindexedcase()
           && info.getCaseDocketNumber().isPresent()
-          && info.getPreviousCaseId().isEmpty()) {
+          && info.getPreviousCase().isEmpty()) {
         FilingError err =
             FilingError.malformedInterview(
                 "Court "
@@ -284,64 +272,22 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
       var parser = maybeParser.get();
       try {
         boolean isInitialFiling =
-            info.getPreviousCaseId().isEmpty() && info.getCaseDocketNumber().isEmpty();
-        boolean isFirstIndexedFiling = info.getPreviousCaseId().isEmpty();
+            info.getPreviousCase().isEmpty() && info.getCaseDocketNumber().isEmpty();
+        boolean isFirstIndexedFiling = info.getPreviousCase().isEmpty();
         var newParties =
             Stream.concat(info.getNewPlaintiffs().stream(), info.getNewDefendants().stream())
                 .toList();
         ComboCaseCodes allCodes;
         if (!isFirstIndexedFiling) {
-          var resp =
-              queryExistingCase(
-                  recordPort, info.getCourtLocation(), info.getPreviousCaseId().get());
-          if (resp.getCase() != null && resp.getCase().getValue() != null) {
-            if (resp.getCase().getValue().getCaseTitleText() != null) {
-              existingCaseTitle = resp.getCase().getValue().getCaseTitleText().getValue();
-            }
-          } else {
-            var filingVar =
-                collector.requestVar(
-                    "previous_case_id",
-                    "Could not find the given case id (" + info.getPreviousCaseId().get() + ")",
-                    "text",
-                    List.of(),
-                    info.getPreviousCaseId());
-            collector.addWrong(filingVar);
+          var resp = info.getPreviousCase().get();
+          if (resp.caseTitle() != null) {
+            existingCaseTitle = resp.caseTitle();
           }
 
-          String catStr = resp.getCase().getValue().getCaseCategoryText().getValue();
-          var catRes = parser.vetCaseCat(catStr);
-          if (catRes.isErr()) {
-            var variable =
-                collector.addCodeError(
-                    catRes.expectErr(""),
-                    collector
-                        .varBuilder()
-                        .name("case category (fom the court)")
-                        .description("(shouldn't be wrong)"));
-            // Foundational error: Category is sorely needed
-            throw FilingError.wrongValue(variable);
-          }
-          NameAndCode catCode = catRes.expect("");
-          String typeStr =
-              EcfCaseTypeFactory.getCaseAugmentation(resp.getCase().getValue())
-                  .get()
-                  .getCaseTypeText()
-                  .getValue();
-          var typeRes = parser.vetCaseType(typeStr, catCode, isInitialFiling);
-          if (typeRes.isErr()) {
-            var variable =
-                collector.addCodeError(
-                    typeRes.expectErr(""),
-                    collector
-                        .varBuilder()
-                        .name("case type (fom tyler)")
-                        .description("(shouldn't be wrong)"));
-            throw FilingError.wrongValue(variable);
-          }
-          NameAndCode typeCode = typeRes.expect("");
+          NameAndCode catCode = resp.caseCategory();
+          NameAndCode typeCode = resp.caseType();
           Map<PartyId, Person> exisitingPartips =
-              EcfCaseTypeFactory.getCaseParticipants(resp.getCase().getValue()).get();
+              EcfCaseTypeFactory.getCaseParticipants(resp.participants());
           List<FilingCode> filingCodes =
               info.getFilings().stream().map(f -> (FilingCode) f.getFilingCode()).toList();
           var existingParties = exisitingPartips.values();
@@ -572,11 +518,9 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
     String courtName = null;
     try {
       filingPort = setupFilingPort(creds);
-      CourtRecordMDEPort recordPort = setupRecordPort(creds);
       QueryType queryType =
           (choice.equals(ApiChoice.ServiceApi)) ? QueryType.Service : QueryType.Review;
-      var coreAndExisting =
-          prepareFiling(info, collector, creds, filingPort, recordPort, queryType);
+      var coreAndExisting = prepareFiling(info, collector, creds, filingPort, queryType);
       cfm = coreAndExisting.cfm;
       caseCategoryName = coreAndExisting.caseCategoryName;
       courtName = coreAndExisting.courtName;
@@ -690,10 +634,9 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
     FailFastCollector collector = new FailFastCollector();
     CoreFilingMessageType cfm;
     FilingReviewMDEPort filingPort = setupFilingPort(creds);
-    CourtRecordMDEPort recordPort = setupRecordPort(creds);
     log.info("Getting Filing Fees");
     try {
-      cfm = prepareFiling(info, collector, creds, filingPort, recordPort, QueryType.Fees).cfm;
+      cfm = prepareFiling(info, collector, creds, filingPort, QueryType.Fees).cfm;
     } catch (FilingError err) {
       log.error("Error when preparing Filing for getFilingFees", err);
       return Result.err(err);
@@ -775,10 +718,9 @@ public class Ecf4Filer extends EfmCheckableFilingInterface {
 
     FailFastCollector collector = new FailFastCollector();
     FilingReviewMDEPort filingPort = setupFilingPort(creds);
-    CourtRecordMDEPort recordPort = setupRecordPort(creds);
     CoreFilingMessageType cfm;
     try {
-      cfm = prepareFiling(info, collector, creds, filingPort, recordPort, QueryType.Review).cfm;
+      cfm = prepareFiling(info, collector, creds, filingPort, QueryType.Review).cfm;
     } catch (FilingError err) {
       log.error("Error when preparing Filing", err);
       return Result.err(err);

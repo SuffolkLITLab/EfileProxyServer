@@ -159,6 +159,11 @@ public class InterviewVariable {
       return this;
     }
 
+    public VarBuilder currentVal(Optional<String> currentVal) {
+      this.currentVal = currentVal;
+      return this;
+    }
+
     public VarBuilder currentVal(JsonNode node) {
       if (node != null && !node.isNull() && node.isTextual()) {
         this.currentVal = Optional.of(node.asText());

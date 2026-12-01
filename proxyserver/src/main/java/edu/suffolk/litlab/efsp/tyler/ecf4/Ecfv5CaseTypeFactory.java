@@ -82,7 +82,7 @@ public class Ecfv5CaseTypeFactory {
 
     CaseType ct = niemObjFac.createCaseType();
 
-    info.getPreviousCaseId().ifPresent(id -> ct.setCaseTrackingID(convertString(id)));
+    info.getPreviousCase().ifPresent(c -> ct.setCaseTrackingID(convertString(c.trackingId())));
 
     // TODO(#47): Time Zones
     DateType currentDate = convertDateTime(Instant.now(), 1);
