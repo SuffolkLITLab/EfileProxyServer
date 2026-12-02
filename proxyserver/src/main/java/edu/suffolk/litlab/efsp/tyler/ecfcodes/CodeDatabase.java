@@ -291,7 +291,7 @@ public class CodeDatabase extends CodeDatabaseAPI {
             st.setString(2, courtLocationId);
             ResultSet rs = st.executeQuery();
             while (rs.next()) {
-              nacs.add(new NameAndCodeType(rs.getString(2), rs.getString(1)));
+              nacs.add(new CaseCategory(rs));
             }
           }
           return nacs;
@@ -401,7 +401,7 @@ public class CodeDatabase extends CodeDatabaseAPI {
           // TODO(bryce): can be more efficient, just grabbing the name and code and not all of the
           // other data.
           while (rs.next()) {
-            nacs.add(new NameAndCodeType(rs.getString(2), rs.getString(1)));
+            nacs.add(new CaseType(rs));
           }
           st.close();
           return nacs;
