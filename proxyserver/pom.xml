@@ -17,7 +17,7 @@
 
     <properties>
         <cxf.version>4.2.4</cxf.version>
-        <slf4j.version>2.0.7</slf4j.version>
+        <slf4j.version>2.0.20</slf4j.version>
         <jackson.version>2.21.2</jackson.version>
         <bouncycastle.version>1.81</bouncycastle.version>
         <testcontainers.version>2.0.3</testcontainers.version>
@@ -44,7 +44,7 @@
         <dependency>
             <groupId>edu.suffolk.litlab</groupId>
             <artifactId>tyler-efm-client</artifactId>
-            <version>1.5.3</version>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>edu.suffolk.litlab</groupId>
@@ -133,13 +133,11 @@
         <dependency>
             <groupId>org.glassfish.jaxb</groupId>
             <artifactId>jaxb-runtime</artifactId>
-            <version>4.0.2</version>
             <!--$NO-MVN-MAN-VER$-->
         </dependency>
         <dependency>
             <groupId>jakarta.ws.rs</groupId>
             <artifactId>jakarta.ws.rs-api</artifactId>
-            <version>3.1.0</version>
         </dependency>
         <dependency>
             <groupId>jakarta.jws</groupId>
@@ -188,19 +186,16 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
-            <version>${slf4j.version}</version>
         </dependency>
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-core</artifactId>
-            <version>1.5.27</version>
         </dependency>
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
-            <version>1.5.27</version>
-
         </dependency>
+
         <!-- JSON log output for Vector/Loki parsing -->
         <dependency>
             <groupId>net.logstash.logback</groupId>
@@ -252,7 +247,6 @@
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
-            <version>3.27.7</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -331,7 +325,6 @@
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
-            <version>5.18.0</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -423,7 +416,6 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-javadoc-plugin</artifactId>
-                <version>3.12.0</version>
                 <configuration/>
             </plugin>
         </plugins>
