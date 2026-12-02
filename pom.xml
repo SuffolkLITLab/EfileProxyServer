@@ -55,17 +55,6 @@
                 <artifactId>jakarta.jws-api</artifactId>
                 <version>3.0.0</version>
             </dependency>
-            <dependency>
-                <groupId>jakarta.ws.rs</groupId>
-                <artifactId>jakarta.ws.rs-api</artifactId>
-                <version>3.1.0</version>
-            </dependency>
-            <dependency>
-                <groupId>org.glassfish.jaxb</groupId>
-                <artifactId>jaxb-runtime</artifactId>
-                <version>4.0.2</version>
-                <!--$NO-MVN-MAN-VER$-->
-            </dependency>
             <!-- https://logback.qos.ch/setup.html#mavenBuild -->
             <dependency>
                 <groupId>org.slf4j</groupId>
