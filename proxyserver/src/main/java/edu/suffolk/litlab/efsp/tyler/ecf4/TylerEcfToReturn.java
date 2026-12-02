@@ -18,13 +18,13 @@ import ecf4.latest.tyler.ecf.extensions.common.OrganizationIdentificationType;
 import edu.suffolk.litlab.efsp.ecf4.EcfToReturn;
 import edu.suffolk.litlab.efsp.ecfcodes.CodeDatabaseAPI;
 import edu.suffolk.litlab.efsp.ecfcodes.NameAndCode;
-import edu.suffolk.litlab.efsp.ecfcodes.NameAndCodeType;
 import edu.suffolk.litlab.efsp.model.ContactInformation;
 import edu.suffolk.litlab.efsp.model.Name;
 import edu.suffolk.litlab.efsp.model.cases.Attorney;
 import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
 import edu.suffolk.litlab.efsp.model.cases.LegalPerson;
 import edu.suffolk.litlab.efsp.model.cases.LegalPerson.PersonEnum;
+import edu.suffolk.litlab.efsp.tyler.ecfcodes.CaseCategory;
 import jakarta.xml.bind.JAXBElement;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -292,7 +292,15 @@ public class TylerEcfToReturn implements EcfToReturn {
         cd.getCaseCategoryNames(courtCode).stream()
             .filter(nac -> nac.getCode().equals(code))
             .findFirst();
-    return maybeCode.orElse(new NameAndCodeType("(category name not found)", code));
+    return maybeCode.orElse(
+        new CaseCategory(
+            code,
+            "(category name not found)",
+            "",
+            "Not Available",
+            "Not Available",
+            "Not Available",
+            "Not Available"));
   }
 
   private NameAndCode getCaseType(
@@ -305,7 +313,16 @@ public class TylerEcfToReturn implements EcfToReturn {
         cd.getCaseTypeNamesFor(courtCode, caseCategory.code(), Optional.empty()).stream()
             .filter(nac -> nac.getCode().equals(code))
             .findFirst();
-    return maybeCode.orElse(new NameAndCodeType("(case type name not found)", code));
+    return maybeCode.orElse(
+        new edu.suffolk.litlab.efsp.tyler.ecfcodes.CaseType(
+            code,
+            "(case type name not found)",
+            caseCategory.code(),
+            true,
+            null,
+            "",
+            "",
+            courtCode));
   }
 
   private LocalDateTime getDateTime(JAXBElement<? extends Object> dateRep) {
