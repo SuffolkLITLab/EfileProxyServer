@@ -477,6 +477,9 @@ public class TFCodesParser implements CodesParser {
   public Result<Optional<CaseResponse>, ExistingCaseNotFound> existingCase(String caseId)
       throws FilingError {
     // TODO: this should also do full case look ups when necessary
+    if (caseId == null || caseId.isBlank()) {
+      return Result.ok(Optional.empty());
+    }
     var theCase = CaseResponse.minimum(caseId, court);
     return Result.ok(Optional.of(theCase));
   }

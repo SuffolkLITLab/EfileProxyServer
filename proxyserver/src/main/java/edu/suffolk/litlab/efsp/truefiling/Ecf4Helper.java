@@ -208,6 +208,16 @@ public class Ecf4Helper {
     return id;
   }
 
+  public static gov.niem.niem.niem_core._2.IdentificationType convertId(
+      String idStr, String category, String sourceText) {
+    var id = niemCoreObjFac.createIdentificationType();
+    id.setIdentificationID(convertString(idStr));
+    id.setIdentificationCategory(
+        niemCoreObjFac.createIdentificationCategoryText(convertText(category)));
+    id.setIdentificationSourceText(convertText(sourceText));
+    return id;
+  }
+
   public static Decimal convertDecimal(BigDecimal deci) {
     Decimal xml = new Decimal();
     xml.setValue(deci);
