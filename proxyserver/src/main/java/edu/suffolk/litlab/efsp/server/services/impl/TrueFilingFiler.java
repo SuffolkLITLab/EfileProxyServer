@@ -198,7 +198,10 @@ public class TrueFilingFiler extends EfmCheckableFilingInterface {
         cfm.setCase(assembledCase);
 
         var leadContact = repairLeadContact(info.getLeadContact(), info);
-        cfm.setDocumentSubmitter(serializer.serializeNiemEntity(leadContact));
+        var attorneys =
+            info.getPartyAttorneyMap().getOrDefault(leadContact.getPartyId(), List.of());
+        var leadAttorney = attorneys.stream().findFirst();
+        cfm.setDocumentSubmitter(serializer.serializeNiemEntity(leadContact, leadAttorney));
 
         /*
         var docSizeRes = parser.vetFilingDocSize(info.getFilings());

@@ -37,6 +37,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import oasis.names.tc.legalxml_courtfiling.schema.xsd.commontypes_4.CaseParticipantType;
 import oasis.names.tc.legalxml_courtfiling.schema.xsd.commontypes_4.DocumentAttachmentType;
@@ -80,6 +81,10 @@ public class EcfCourtSpecificSerializer {
   }
 
   public EntityType serializeNiemEntity(Person per) {
+    return serializeNiemEntity(per, Optional.empty());
+  }
+
+  public EntityType serializeNiemEntity(Person per, Optional<String> leadAttorney) {
     var contactInfoList = serializeEcfContactInfo(per.getContactInfo());
     var et = niemObjFac.createEntityType();
     if (per.isOrg()) {
@@ -87,7 +92,7 @@ public class EcfCourtSpecificSerializer {
       org.setId(null);
       et.setEntityRepresentation(ecfOf.createEntityOrganization(org));
     } else {
-      var person = serializePerson(per, contactInfoList, true);
+      var person = serializePerson(per, contactInfoList, true, leadAttorney);
       person.setId(null);
       et.setEntityRepresentation(ecfOf.createEntityPerson(person));
     }
@@ -109,6 +114,14 @@ public class EcfCourtSpecificSerializer {
 
   private PersonType serializePerson(
       Person per, List<ContactInformationType> infos, boolean isDocumentSubmitter) {
+    return serializePerson(per, infos, isDocumentSubmitter, Optional.empty());
+  }
+
+  private PersonType serializePerson(
+      Person per,
+      List<ContactInformationType> infos,
+      boolean isDocumentSubmitter,
+      Optional<String> leadAttorney) {
     // Else, it's a person: add other optional person stuff
     PersonType pt = ecfOf.createPersonType();
     pt.setId(per.getIdString());
@@ -135,8 +148,15 @@ public class EcfCourtSpecificSerializer {
             });
 
     if (isDocumentSubmitter) {
-      // NOTE: where the Bar number goes for attorneys, should always be this for individuals
-      pt.setPersonStateIdentification(Ecf4Helper.convertId("Pro Per"));
+      // NOTE: where the Bar number goes for attorneys
+      if (leadAttorney.isPresent()) {
+        // TODO: get the jurisdiction from elsewhere?
+        pt.setPersonStateIdentification(
+            Ecf4Helper.convertId(leadAttorney.get(), "BARNUMBER", "AK"));
+      } else {
+        // should always be "Pro Per" for individuals
+        pt.setPersonStateIdentification(Ecf4Helper.convertId("Pro Per"));
+      }
     }
 
     per.getGender()
