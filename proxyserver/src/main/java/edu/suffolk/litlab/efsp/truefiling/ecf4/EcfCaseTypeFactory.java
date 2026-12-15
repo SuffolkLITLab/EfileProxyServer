@@ -5,6 +5,7 @@ import edu.suffolk.litlab.efsp.ecf4.EcfCaseTypes;
 import edu.suffolk.litlab.efsp.ecf4.QueryType;
 import edu.suffolk.litlab.efsp.ecfcodes.NameAndCode;
 import edu.suffolk.litlab.efsp.model.FilingInformation;
+import edu.suffolk.litlab.efsp.model.Name;
 import edu.suffolk.litlab.efsp.model.PartyId;
 import edu.suffolk.litlab.efsp.model.PartyInfo;
 import edu.suffolk.litlab.efsp.model.Person;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import oasis.names.tc.legalxml_courtfiling.schema.xsd.appellatecase_4.AppellateCaseType;
 import oasis.names.tc.legalxml_courtfiling.schema.xsd.casequerymessage_4.CaseQueryCriteriaType;
@@ -255,7 +257,7 @@ public class EcfCaseTypeFactory {
     for (String attorneyId : info.getAttorneyIds()) {
       IdentificationType id = of.createIdentificationType();
       id.setIdentificationCategory(
-          of.createIdentificationCategoryText(Ecf4Helper.convertText("ATTORNEYID")));
+          of.createIdentificationCategoryText(Ecf4Helper.convertText("BARNUMBER")));
       id.setIdentificationID(Ecf4Helper.convertString(attorneyId));
       PersonType pt = ecfCommonObjFac.createPersonType();
       pt.getPersonOtherIdentification().add(id);
@@ -332,6 +334,17 @@ public class EcfCaseTypeFactory {
       }
     }
 
+    Function<FilingInformation, Person> backup =
+        (theInfo) -> {
+          if (theInfo.getNewPlaintiffs().size() > 0) {
+            return theInfo.getNewPlaintiffs().get(0);
+          }
+          if (theInfo.getNewDefendants().size() > 0) {
+            return theInfo.getNewDefendants().get(0);
+          }
+          return Person.TestPerson(new Name(""), "", false);
+        };
+    var leadContact = info.getLeadContact(backup);
     for (Map.Entry<PartyId, List<String>> partyAttys : info.getPartyAttorneyMap().entrySet()) {
       log.info("Setting Attorneys for : {}", partyAttys.getKey());
       Object partyObj = partyIdToRefObj.get(partyAttys.getKey().getIdString());
@@ -352,13 +365,20 @@ public class EcfCaseTypeFactory {
         t.setRoleOfPersonReference(selfRepresentedRep);
         ecfAug.getCaseOtherEntityAttorney().add(t);
       } else {
+        int attyCount = 1;
         for (String attyId : partyAttys.getValue()) {
           CaseOfficialType t = ecfCommonObjFac.createCaseOfficialType();
           t.getCaseRepresentedPartyReference().add(repdRef);
           ReferenceType attRef = structObjFac.createReferenceType();
           attRef.setRef(attorneyIdToXmlId.get(attyId));
           t.setRoleOfPersonReference(attRef);
-          ecfAug.getCaseOtherEntityAttorney().add(t);
+          if (leadContact.getPartyId().equals(partyAttys.getKey()) && attyCount == 1) {
+            t.setCaseOfficialRoleText(Ecf4Helper.convertText("LEAD"));
+            ecfAug.getCaseOfficial().add(t);
+          } else {
+            ecfAug.getCaseOtherEntityAttorney().add(t);
+          }
+          attyCount += 1;
         }
       }
     }
