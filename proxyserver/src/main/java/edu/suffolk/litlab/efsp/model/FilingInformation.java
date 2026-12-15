@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -99,6 +100,11 @@ public class FilingInformation {
    * @return
    */
   public Optional<Person> getLeadContact() {
+    return leadContact;
+  }
+
+  public Person getLeadContact(Function<FilingInformation, Person> backup) {
+    Person leadContact = this.getLeadContact().orElseGet(() -> backup.apply(this));
     return leadContact;
   }
 

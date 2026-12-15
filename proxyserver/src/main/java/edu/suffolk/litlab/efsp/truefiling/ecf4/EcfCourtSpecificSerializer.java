@@ -117,6 +117,16 @@ public class EcfCourtSpecificSerializer {
     return serializePerson(per, infos, isDocumentSubmitter, Optional.empty());
   }
 
+  public EntityType serializeSubmittingAttorney(String leadAttorneyBarNumber) {
+    PersonType pt = ecfOf.createPersonType();
+    pt.setPersonStateIdentification(
+        // TODO: get the jurisdiction from elsewhere?
+        Ecf4Helper.convertId(leadAttorneyBarNumber, "BARNUMBER", "AK"));
+    var et = niemObjFac.createEntityType();
+    et.setEntityRepresentation(ecfOf.createEntityPerson(pt));
+    return et;
+  }
+
   private PersonType serializePerson(
       Person per,
       List<ContactInformationType> infos,

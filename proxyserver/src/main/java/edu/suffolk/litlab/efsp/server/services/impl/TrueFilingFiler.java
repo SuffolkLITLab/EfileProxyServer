@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import oasis.names.tc.legalxml_courtfiling.schema.xsd.commontypes_4.DocumentType;
@@ -197,11 +198,25 @@ public class TrueFilingFiler extends EfmCheckableFilingInterface {
                 .getLeft();
         cfm.setCase(assembledCase);
 
-        var leadContact = repairLeadContact(info.getLeadContact(), info);
+        Function<FilingInformation, Person> backup =
+            (theInfo) -> {
+              if (theInfo.getNewPlaintiffs().size() > 0) {
+                return theInfo.getNewPlaintiffs().get(0);
+              }
+              if (theInfo.getNewDefendants().size() > 0) {
+                return theInfo.getNewDefendants().get(0);
+              }
+              return Person.TestPerson(new Name(""), "", false);
+            };
+        var leadContact = info.getLeadContact(backup);
         var attorneys =
             info.getPartyAttorneyMap().getOrDefault(leadContact.getPartyId(), List.of());
         var leadAttorney = attorneys.stream().findFirst();
+        // if (leadAttorney.isPresent()) {
+        //  cfm.setDocumentSubmitter(serializer.serializeSubmittingAttorney(leadAttorney.get()));
+        // } else {
         cfm.setDocumentSubmitter(serializer.serializeNiemEntity(leadContact, leadAttorney));
+        // }
 
         /*
         var docSizeRes = parser.vetFilingDocSize(info.getFilings());
@@ -452,20 +467,5 @@ public class TrueFilingFiler extends EfmCheckableFilingInterface {
             caseTitle,
             caseCategoryName,
             courtName));
-  }
-
-  public Person repairLeadContact(Optional<Person> maybeLeadContact, FilingInformation info) {
-    Supplier<Person> userInfo =
-        () -> {
-          if (info.getNewPlaintiffs().size() > 0) {
-            return info.getNewPlaintiffs().get(0);
-          }
-          if (info.getNewDefendants().size() > 0) {
-            return info.getNewDefendants().get(0);
-          }
-          return Person.TestPerson(new Name(""), "", false);
-        };
-    Person leadContact = maybeLeadContact.orElseGet(userInfo);
-    return leadContact;
   }
 }
