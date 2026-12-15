@@ -600,6 +600,10 @@ public class PaymentsService {
       XMLInputFactory xif = XMLInputFactory.newFactory();
       xif.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
       xif.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+      xif.setXMLResolver(
+          (publicId, systemId, baseURI, namespace) -> {
+            throw new XMLStreamException("External references are not allowed");
+          });
       Unmarshaller unmar = jaxContext.createUnmarshaller();
       XMLStreamReader stream =
           xif.createXMLStreamReader(

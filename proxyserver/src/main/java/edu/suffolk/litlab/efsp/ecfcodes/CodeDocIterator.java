@@ -45,6 +45,16 @@ public class CodeDocIterator implements Iterator<Map<String, String>> {
   private static final QName COLUMN_REF_TAG = new QName("ColumnRef");
   private static final QName SIMPLE_VALUE_TAG = new QName("SimpleValue");
 
+  {
+    // https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#xmlinputfactory-stax
+    xmlFactory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+    xmlFactory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+    xmlFactory.setXMLResolver(
+        (publicId, systemId, baseURI, namespace) -> {
+          throw new XMLStreamException("External references are not allowed");
+        });
+  }
+
   private final XMLEventReader reader;
   /// From the Identification / Version tags.
   private final String version;
