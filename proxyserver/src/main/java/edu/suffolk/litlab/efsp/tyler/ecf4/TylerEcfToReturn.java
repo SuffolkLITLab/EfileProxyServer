@@ -44,15 +44,20 @@ public class TylerEcfToReturn implements EcfToReturn {
 
   public final CaseType theCase;
   public final CodeDatabaseAPI cd;
+  public final Optional<String> originalTrackingId;
 
-  public TylerEcfToReturn(CaseResponseMessageType resp, CodeDatabaseAPI cd) {
+  public TylerEcfToReturn(
+      CaseResponseMessageType resp, CodeDatabaseAPI cd, Optional<String> originalTrackingId) {
     this.theCase = resp.getCase().getValue();
     this.cd = cd;
+    this.originalTrackingId = originalTrackingId;
   }
 
-  public TylerEcfToReturn(CaseType theCase, CodeDatabaseAPI cd) {
+  public TylerEcfToReturn(
+      CaseType theCase, CodeDatabaseAPI cd, Optional<String> originalTrackingId) {
     this.theCase = theCase;
     this.cd = cd;
+    this.originalTrackingId = originalTrackingId;
   }
 
   public RuntimeException whenError() {
@@ -379,6 +384,15 @@ public class TylerEcfToReturn implements EcfToReturn {
     String caseTitle = extractText(caseObj.getCaseTitleText());
     String docketId = extractText(caseObj.getCaseDocketID());
     String trackingId = extractText(caseObj.getCaseTrackingID());
+    try {
+      var uuid = UUID.fromString(trackingId);
+      // everything is okay if it gets here!
+    } catch (IllegalArgumentException ex) {
+      // if the tracking ID isn't a UUID, then we should stick with the normal one
+      if (originalTrackingId.isPresent()) {
+        trackingId = originalTrackingId.get();
+      }
+    }
     LocalDateTime filedDate = getDateTime(caseObj.getActivityDateRepresentation());
     var caseResp =
         new CaseResponse(
