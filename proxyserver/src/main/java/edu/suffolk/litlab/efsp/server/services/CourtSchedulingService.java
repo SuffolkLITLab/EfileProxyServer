@@ -468,7 +468,7 @@ public class CourtSchedulingService {
     if (TylerCaseSearch.hasError(response) >= 400) {
       return Result.err(response.getError().toString());
     }
-    var ecfToReturn = new TylerEcfToReturn(response.getCase().getValue(), cd);
+    var ecfToReturn = new TylerEcfToReturn(response.getCase().getValue(), cd, Optional.of(caseId));
     return Result.ok(ecfToReturn.toCase());
   }
 

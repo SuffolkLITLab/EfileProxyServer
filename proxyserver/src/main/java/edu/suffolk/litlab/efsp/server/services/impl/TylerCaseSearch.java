@@ -137,7 +137,7 @@ public class TylerCaseSearch implements CaseSearchAPI {
       if (rt == ReturnType.JSON_V1) {
         var caseList = new ArrayList<CaseResponse>();
         for (var theCase : resp.getCase()) {
-          var ecfToReturn = new TylerEcfToReturn(theCase.getValue(), cd);
+          var ecfToReturn = new TylerEcfToReturn(theCase.getValue(), cd, Optional.empty());
           caseList.add(ecfToReturn.toCase());
         }
         return Response.status(statusCode).entity(caseList).build();
@@ -236,7 +236,7 @@ public class TylerCaseSearch implements CaseSearchAPI {
             });
       }
       if (rt == ReturnType.JSON_V1) {
-        var ecfToReturn = new TylerEcfToReturn(resp.getCase().getValue(), cd);
+        var ecfToReturn = new TylerEcfToReturn(resp.getCase().getValue(), cd, Optional.of(caseId));
         return Response.status(statusCode).entity(ecfToReturn.toCase()).build();
       } else {
         return Response.status(statusCode).entity(resp.getCase()).build();

@@ -67,7 +67,7 @@ public class TylerEcf4ToReturnTest {
   public void shouldUnpackTylerParticipantsCorrectly()
       throws FileNotFoundException, JAXBException, XMLStreamException {
     var myCase = readFromFile(this.getClass().getResourceAsStream("/cases/case_resp.xml"));
-    TylerEcfToReturn toReturn = new TylerEcfToReturn(myCase, cd);
+    TylerEcfToReturn toReturn = new TylerEcfToReturn(myCase, cd, Optional.empty());
     Participants participants = toReturn.getCaseParticipants();
     String abcKey = "7df2f0f0-abca-4cc1-a5b5-8b621955079d";
     assertThat(participants.idToPerson()).hasSize(2).containsKey(abcKey);
@@ -87,7 +87,7 @@ public class TylerEcf4ToReturnTest {
   @Test
   public void shouldUnpackTylerCaseCorrectly() throws Exception {
     var myCase = readFromFile(this.getClass().getResourceAsStream("/cases/case_resp.xml"));
-    TylerEcfToReturn toReturn = new TylerEcfToReturn(myCase, cd);
+    TylerEcfToReturn toReturn = new TylerEcfToReturn(myCase, cd, Optional.empty());
     var parsedCase = toReturn.toCase();
     assertThat(parsedCase.participants()).hasSize(2);
     assertThat(parsedCase.caseCategory().name()).isEqualTo("Civil");
@@ -112,7 +112,7 @@ public class TylerEcf4ToReturnTest {
             "tmp2.xml",
             "will_full.xml")) { // , "will_just_search.xml")) {
       var myCase = readFromFile(this.getClass().getResourceAsStream("/cases/" + caseFile));
-      TylerEcfToReturn toReturn = new TylerEcfToReturn(myCase, cd);
+      TylerEcfToReturn toReturn = new TylerEcfToReturn(myCase, cd, Optional.empty());
       toReturn.toCase();
     }
   }
@@ -122,7 +122,7 @@ public class TylerEcf4ToReturnTest {
     var myCaseList =
         readListFromFile(this.getClass().getResourceAsStream("/cases/will_just_search.xml"));
     for (var myCase : myCaseList.getCase()) {
-      TylerEcfToReturn toReturn = new TylerEcfToReturn(myCase.getValue(), cd);
+      TylerEcfToReturn toReturn = new TylerEcfToReturn(myCase.getValue(), cd, Optional.empty());
       toReturn.toCase();
     }
   }
