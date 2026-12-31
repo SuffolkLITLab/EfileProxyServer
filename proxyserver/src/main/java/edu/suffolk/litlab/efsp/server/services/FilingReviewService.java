@@ -570,8 +570,8 @@ public class FilingReviewService {
       var cat = parser.vetCaseCat(found.caseCategory().code()).unwrapOrElseThrow(missing);
       var type = parser.vetCaseType(found.caseType().code(), cat, false).unwrapOrElseThrow(missing);
       var codes = parser.retrieveFilingOptions(cat, type, false).unwrapOrElseThrow(missing);
-      var choices = codes.stream().map(f -> Map.of("code", f.code(), "name", f.name())).toList();
-      return Response.ok(choices).header("Cache-Control", "no-store").build();
+      var choices = codes.stream().map(f -> Map.of("code", f.code(), "name", f.name()));
+      return Response.ok(choices.distinct().toList()).header("Cache-Control", "no-store").build();
     }
   }
 

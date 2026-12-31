@@ -136,7 +136,7 @@ public class TylerCodesParserTest {
     var court = new CourtLocationInfo("01", false, true);
     var caseParser = new TylerCodesParser(cd, null, court, dataFields, true, lookup);
     when(cd.getFilingType("01", exampleCategory.code(), exampleCaseType.code(), false))
-        .thenReturn(List.of(filingCode));
+        .thenReturn(List.of(filingCode, filingCode));
     var creds = mock(UserCreds.class);
     var security = mock(EfspSecurityContext.class);
     when(security.getTylerUser()).thenReturn(Optional.of(new TylerUserFromServer(creds)));
