@@ -8,6 +8,7 @@ import com.webcohesion.enunciate.metadata.rs.ResourceGroup;
 import edu.suffolk.litlab.efsp.Jurisdiction;
 import edu.suffolk.litlab.efsp.db.UserDatabase;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser;
+import edu.suffolk.litlab.efsp.ecfcodes.NameAndCode;
 import edu.suffolk.litlab.efsp.model.ContactInformation.PhoneType;
 import edu.suffolk.litlab.efsp.model.FilingInformation;
 import edu.suffolk.litlab.efsp.model.FilingResult;
@@ -19,6 +20,7 @@ import edu.suffolk.litlab.efsp.server.logging.MDCWrappers;
 import edu.suffolk.litlab.efsp.server.services.api.EfmFilingInterface;
 import edu.suffolk.litlab.efsp.server.utils.EndpointReflection;
 import edu.suffolk.litlab.efsp.server.utils.OrgMessageSender;
+import edu.suffolk.litlab.efsp.tyler.ecfcodes.FilingCode;
 import edu.suffolk.litlab.efsp.utils.FailFastCollector;
 import edu.suffolk.litlab.efsp.utils.FilingError;
 import edu.suffolk.litlab.efsp.utils.InfoCollector;
@@ -570,9 +572,17 @@ public class FilingReviewService {
       var cat = parser.vetCaseCat(found.caseCategory().code()).unwrapOrElseThrow(missing);
       var type = parser.vetCaseType(found.caseType().code(), cat, false).unwrapOrElseThrow(missing);
       var codes = parser.retrieveFilingOptions(cat, type, false).unwrapOrElseThrow(missing);
-      var choices = codes.stream().map(f -> Map.of("code", f.code(), "name", f.name()));
+      var choices = codes.stream().map(FilingReviewService::filingChoice);
       return Response.ok(choices.distinct().toList()).header("Cache-Control", "no-store").build();
     }
+  }
+
+  private static Map<String, String> filingChoice(NameAndCode code) {
+    if (code instanceof FilingCode filing
+        && "Required".equalsIgnoreCase(filing.amountincontroversy)) {
+      return Map.of("code", code.code(), "name", code.name(), "amountincontroversy", "Required");
+    }
+    return Map.of("code", code.code(), "name", code.name());
   }
 
   private Result<EfmFilingInterface, Response> checkFilingInterfaces(String courtId) {

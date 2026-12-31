@@ -135,12 +135,28 @@ public class TylerCodesParserTest {
     when(lookup.get("abc123")).thenReturn(Result.ok(existing));
     var court = new CourtLocationInfo("01", false, true);
     var caseParser = new TylerCodesParser(cd, null, court, dataFields, true, lookup);
+    var claim =
+        new FilingCode(
+            "778",
+            "Claim",
+            "",
+            exampleCategory.code(),
+            exampleCaseType.code(),
+            "Subsequent",
+            false,
+            "",
+            "",
+            "Required",
+            false,
+            false,
+            "",
+            "01");
     // Different EFSP mappings can produce the same choice in the filing menu.
     var otherMapping = mock(FilingCode.class);
     when(otherMapping.code()).thenReturn(filingCode.code());
     when(otherMapping.name()).thenReturn(filingCode.name());
     when(cd.getFilingType("01", exampleCategory.code(), exampleCaseType.code(), false))
-        .thenReturn(List.of(filingCode, otherMapping));
+        .thenReturn(List.of(filingCode, otherMapping, claim));
     var creds = mock(UserCreds.class);
     var security = mock(EfspSecurityContext.class);
     when(security.getTylerUser()).thenReturn(Optional.of(new TylerUserFromServer(creds)));
@@ -153,7 +169,10 @@ public class TylerCodesParserTest {
 
     assertThat(response.getStatus()).isEqualTo(200);
     assertThat(response.getEntity())
-        .isEqualTo(List.of(Map.of("code", "777", "name", "Appearance")));
+        .isEqualTo(
+            List.of(
+                Map.of("code", "777", "name", "Appearance"),
+                Map.of("code", "778", "name", "Claim", "amountincontroversy", "Required")));
   }
 
   @Test
