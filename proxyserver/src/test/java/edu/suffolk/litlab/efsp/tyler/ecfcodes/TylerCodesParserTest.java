@@ -7,6 +7,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import com.hubspot.algebra.Result;
+import edu.suffolk.litlab.efsp.Jurisdiction;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser.BadCode;
 import edu.suffolk.litlab.efsp.ecfcodes.CodesParser.NoMatchingCode;
@@ -22,6 +23,11 @@ import edu.suffolk.litlab.efsp.model.OptionalService;
 import edu.suffolk.litlab.efsp.model.PartyId;
 import edu.suffolk.litlab.efsp.model.Person;
 import edu.suffolk.litlab.efsp.model.cases.CaseResponse;
+import edu.suffolk.litlab.efsp.server.auth.EfspSecurityContext;
+import edu.suffolk.litlab.efsp.server.auth.TylerUserFromServer;
+import edu.suffolk.litlab.efsp.server.auth.UserCreds;
+import edu.suffolk.litlab.efsp.server.services.FilingReviewService;
+import edu.suffolk.litlab.efsp.server.services.api.EfmFilingInterface;
 import edu.suffolk.litlab.efsp.utils.FilingError;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -56,7 +62,7 @@ public class TylerCodesParserTest {
   FilingCode filingCode =
       new FilingCode(
           "777",
-          "",
+          "Appearance",
           "",
           exampleCategory.code(),
           exampleCaseType.code(),
@@ -79,8 +85,6 @@ public class TylerCodesParserTest {
         .thenReturn(List.of(exampleCaseType, exampleCaseType2));
     when(cd.getCaseSubtypesFor("01", "456098"))
         .thenReturn(List.of(new NameAndCodeType("SubType code", "998877")));
-    when(cd.getFilingType("01", exampleCategory.code(), exampleCaseType.code(), true))
-        .thenReturn(List.of(filingCode));
     dataFields = mock(DataFields.class);
 
     var loc = new CourtLocationInfo("01", true, false);
@@ -120,6 +124,32 @@ public class TylerCodesParserTest {
         .extractingOk()
         .isEqualTo(Optional.of(expected));
     assertThat(p.get().existingCase("not there")).isErr();
+  }
+
+  @Test
+  public void existingCaseOffersSubsequentCodesWithoutExposingClassification() throws Exception {
+    var existing = mock(CaseResponse.class);
+    when(existing.caseCategory()).thenReturn(exampleCategory);
+    when(existing.caseType()).thenReturn(exampleCaseType);
+    var lookup = mock(TylerCodesParser.CaseLookup.class);
+    when(lookup.get("abc123")).thenReturn(Result.ok(existing));
+    var court = new CourtLocationInfo("01", false, true);
+    var caseParser = new TylerCodesParser(cd, null, court, dataFields, true, lookup);
+    when(cd.getFilingType("01", exampleCategory.code(), exampleCaseType.code(), false))
+        .thenReturn(List.of(filingCode));
+    var creds = mock(UserCreds.class);
+    var security = mock(EfspSecurityContext.class);
+    when(security.getTylerUser()).thenReturn(Optional.of(new TylerUserFromServer(creds)));
+    var filer = mock(EfmFilingInterface.class);
+    when(filer.getParser("01", creds)).thenReturn(Optional.of(caseParser));
+    var service =
+        new FilingReviewService(Jurisdiction.ILLINOIS, null, Map.of(), Map.of("01", filer), null);
+
+    var response = service.getCaseFilingTypes(security, "01", "abc123");
+
+    assertThat(response.getStatus()).isEqualTo(200);
+    assertThat(response.getEntity())
+        .isEqualTo(List.of(Map.of("code", "777", "name", "Appearance")));
   }
 
   @Test

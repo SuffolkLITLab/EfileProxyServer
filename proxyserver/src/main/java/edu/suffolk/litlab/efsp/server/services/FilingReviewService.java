@@ -26,6 +26,7 @@ import edu.suffolk.litlab.efsp.utils.InterviewToFilingInformationConverter;
 import edu.suffolk.litlab.efsp.utils.NeverSubmitCollector;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -550,6 +551,28 @@ public class FilingReviewService {
     var userCreds = ((EfspSecurityContext) security).getUserCreds();
     var toRet = filer.cancelFiling(courtId, filingId, userCreds);
     return toRet;
+  }
+
+  @GET
+  @Path("/courts/{court_id}/cases/{case_tracking_id}/filing_types")
+  @NeedsAuthorization
+  public Response getCaseFilingTypes(
+      @Context SecurityContext security,
+      @PathParam("court_id") String courtId,
+      @PathParam("case_tracking_id") String caseId)
+      throws Exception {
+    Supplier<NotFoundException> missing = NotFoundException::new;
+    var filer = checkFilingInterfaces(courtId).unwrapOrElseThrow(missing);
+    var user = ((EfspSecurityContext) security).getTylerUser().orElseThrow(missing);
+    try (var parser = filer.getParser(courtId, user.creds()).orElseThrow(missing)) {
+      var found = parser.existingCase(caseId).unwrapOrElseThrow(missing).orElseThrow(missing);
+      if (found.caseCategory() == null || found.caseType() == null) throw missing.get();
+      var cat = parser.vetCaseCat(found.caseCategory().code()).unwrapOrElseThrow(missing);
+      var type = parser.vetCaseType(found.caseType().code(), cat, false).unwrapOrElseThrow(missing);
+      var codes = parser.retrieveFilingOptions(cat, type, false).unwrapOrElseThrow(missing);
+      var choices = codes.stream().map(f -> Map.of("code", f.code(), "name", f.name())).toList();
+      return Response.ok(choices).header("Cache-Control", "no-store").build();
+    }
   }
 
   private Result<EfmFilingInterface, Response> checkFilingInterfaces(String courtId) {
